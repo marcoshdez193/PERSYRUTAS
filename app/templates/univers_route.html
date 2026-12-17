@@ -1,0 +1,40 @@
+{% extends "univers_base.html" %}
+{% block content %}
+<div class="univers-sheet-head">
+  <div>
+    <a class="univers-back" href="/univers">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Volver a las rutas</span>
+    </a>
+    <h1>Univers-{{ route.id }}</h1>
+    <p>{{ route.day[8:10] }}/{{ route.day[5:7] }}/{{ route.day[0:4] }}</p>
+  </div>
+</div>
+
+<div class="univers-table-wrap">
+  <table class="univers-table">
+    <thead><tr><th>Cliente</th><th>Direcci&oacute;n</th><th>Tel&eacute;fono</th><th>Pedido</th><th>Bult</th><th>L</th><th>AN</th><th>AL</th><th>D&iacute;a prev.</th><th>Hora prev.</th><th>Observaciones</th><th>Contactado</th><th>Fecha entrega</th><th>Adjuntos</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr class="{{ 'is-delivered is-marked' if row.delivered else '' }}">
+        <td>{{ row.client }}</td><td>{{ row.address }}</td><td>{{ row.phone }}</td>
+        <td class="univers-order-cell">
+          {% if row.first_for_order %}
+          <strong>{{ row.order_display }}</strong>
+          {% if row.delivered %}
+          <span class="univers-delivered-badge">Entregado</span>
+          {% endif %}
+          {% endif %}
+        </td>
+        <td class="center">{{ row.packages }}</td><td class="center">{{ row.length }}</td><td class="center">{{ row.width }}</td><td class="center">{{ row.height }}</td><td class="center univers-forecast">{{ row.day }}</td><td class="center univers-forecast">{{ row.time }}</td><td>{{ row.observations }}</td><td class="center">{% if row.first_for_order and row.contacted %}<span class="univers-contacted-badge">Contactado</span>{% elif row.first_for_order %}-{% endif %}</td><td class="center">{{ row.delivery_date or '-' }}</td><td class="center">{% if row.first_for_order and row.attachment_count %}<a class="univers-attachment-link" href="/univers/orders/{{ row.order_no }}/attachments?route_id={{ route.id }}">Ver {{ row.attachment_count }}</a>{% elif row.first_for_order %}-{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="14" class="univers-empty-cell">No hay pedidos Univers en esta ruta.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+.env
+.git
+.venv
+__pycache__
+*.py[cod]
+*.bat
+data
+pdf_inbox
+pdf_processed
+pdf_error
+backups
+tests
+VERSIONES
+tmp*
+0

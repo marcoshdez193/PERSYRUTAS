@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Almacenamiento de documentos</h1>
+<p class="muted">Solo se archivan documentos de pedidos entregados hace más tiempo que el margen seleccionado.</p>
+
+<form method="get" action="/admin/storage" style="display:flex;gap:12px;align-items:end;margin:22px 0">
+  <label>Margen de seguridad tras la entrega
+    <select name="days">
+      {% for value, label in [(30,'30 días'),(60,'60 días'),(90,'90 días'),(180,'6 meses'),(365,'1 año')] %}
+        <option value="{{ value }}" {% if days == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">Actualizar cálculo</button>
+</form>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:20px 0">
+  {% for item in summary %}
+  <div style="padding:16px;border:1px solid var(--line);border-radius:12px;{% if item.status == 'eligible' %}background:rgba(34,197,94,.08){% endif %}">
+    <strong>{{ item.label }}</strong><br><span style="font-size:1.25rem">{{ item.count }}</span> archivos · {{ "%.1f"|format(item.size_mb) }} MB
+    {% if item.status != 'eligible' %}<div class="muted" style="margin-top:5px">Protegidos: no se descargan ni se eliminan</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<div style="padding:16px;border:1px solid var(--line);border-radius:12px;margin:22px 0">
+  <strong>Protección aplicada</strong>
+  <p class="muted" style="margin-bottom:0">Se conservan los pedidos sin entregar, en curso, asignados a futuro, entregados dentro de los últimos {{ days }} días, los archivos pendientes o con error y aquellos cuyo pedido no se puede identificar con seguridad.</p>
+</div>
+
+<form method="post">
+  <input type="hidden" name="days" value="{{ days }}">
+  <button class="btn primary" type="submit" formaction="/admin/storage/export">Descargar ZIP seguro</button>
+  <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--line)">
+    <h2>Eliminar de la VPS</h2>
+    <p class="muted">Descarga y comprueba primero el ZIP. Solo se eliminará el grupo verde calculado arriba.</p>
+    <label>Escribe <strong>ELIMINAR</strong> para confirmar <input name="confirmation" autocomplete="off"></label>
+    <button class="btn danger" type="submit" formaction="/admin/storage/delete" onclick="return confirm('¿Eliminar de la VPS solo los documentos seguros mostrados en verde?')">Eliminar grupo seguro</button>
+  </div>
+</form>
+{% endblock %}

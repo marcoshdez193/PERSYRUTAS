@@ -1,0 +1,125 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Ruta {{ date }} - {{ sheet_name }}</title>
+  <style>
+    body {
+      margin: 14px;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111;
+      font-size: 12px;
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.2px;
+    }
+    .sheet-route-name {
+      font-size: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .meta {
+      margin-top: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    thead th {
+      border: 1px solid #666;
+      background: #f2f2f2;
+      padding: 4px 5px;
+      font-size: 11px;
+      text-transform: uppercase;
+      text-align: left;
+    }
+    tbody td {
+      border-top: 1px solid #c7c7c7;
+      padding: 4px 5px;
+      vertical-align: top;
+      word-wrap: break-word;
+    }
+    tbody tr.client-break td {
+      border-top: 1.5px solid #222;
+    }
+
+    .center { text-align: center; }
+    .mono { font-family: Consolas, "Courier New", monospace; }
+
+    .w-num { width: 4%; }
+    .w-pale { width: 5%; }
+    .w-cliente { width: 12%; }
+    .w-dir { width: 20%; }
+    .w-tel { width: 9%; }
+    .w-orden { width: 6%; }
+    .w-pedido { width: 14%; }
+    .w-bult { width: 4%; }
+    .w-dim { width: 4%; }
+    .w-km { width: 6%; }
+    .w-time { width: 8%; }
+    .w-day { width: 4%; }
+    .w-hour { width: 6%; }
+    .w-imp { width: 8%; }
+    .w-portes { width: 7%; }
+    .w-obs { width: 11%; }
+
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      body { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet-head">
+    <h1>RUTA {{ date }} - {{ sheet_name }}</h1>
+    <div class="sheet-route-name">{{ route_name or '' }}</div>
+  </div>
+  <div class="meta">
+    Pedidos: <strong>{{ total_orders }}</strong>
+    &nbsp;|&nbsp;
+    Bultos: <strong>{{ total_packages }}</strong>
+    &nbsp;|&nbsp;
+    Peso estimado: <strong>{{ estimated_weight }}</strong>
+    {% if sheet_type == 'contabilidad' %}
+    &nbsp;|&nbsp;
+    Km Totales: <strong>{{ total_route_kms }}</strong>
+    {% endif %}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        {% for c in columns %}
+        <th class="{{ c.th_class }}">{{ c.label }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{% if r.client_break %}client-break{% endif %}">
+        {% for c in columns %}
+        <td class="{{ c.td_class }}">{{ r.get(c.key, "-") }}</td>
+        {% endfor %}
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="{{ columns|length }}">No hay pedidos para este dia.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

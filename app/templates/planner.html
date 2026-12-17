@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div id="plannerSplitLayout" class="planner-split-layout">
+    <div class="planner-split-left">
+      <div class="planner-head">
+        <div>
+          <h1 style="margin:0;">Planificador mensual</h1>
+        </div>
+
+        <div class="planner-tools">
+          <form method="post" action="/planner/create-route" class="planner-holiday-form">
+            <input type="hidden" name="month" value="{{ month }}">
+            <input type="hidden" name="holiday_date" value="{{ selected_holiday_date }}">
+            <label class="muted planner-tool-label" for="create_route_date">Nueva ruta</label>
+            <input id="create_route_date" class="field-input" type="date" name="create_route_date" value="{{ selected_create_route_date }}" />
+            <button class="btn secondary" type="submit">Crear ruta</button>
+          </form>
+          <form method="post" action="/planner/holiday" class="planner-holiday-form">
+            <input type="hidden" name="month" value="{{ month }}">
+            <label class="muted planner-tool-label" for="holiday_date">Festivo</label>
+            <input id="holiday_date" class="field-input" type="date" name="holiday_date" value="{{ selected_holiday_date }}" />
+            <button id="holidayToggleButton" class="btn secondary planner-holiday-btn {% if selected_holiday_is_marked %}is-remove{% endif %}" type="submit">{% if selected_holiday_is_marked %}Quitar festivo{% else %}Marcar festivo{% endif %}</button>
+          </form>
+
+          <form method="get" action="/planner" class="planner-month-form">
+            <input type="hidden" name="holiday_date" value="{{ selected_holiday_date }}">
+            <input type="hidden" name="create_route_date" value="{{ selected_create_route_date }}">
+            <label class="muted planner-tool-label">Mes</label>
+            <input class="field-input" type="month" name="month" value="{{ month }}" />
+            <button class="btn secondary" type="submit">Ir</button>
+          </form>
+
+          {% if request.state.user and request.state.user['sensitive_data'] %}<a class="btn secondary" href="/planner/export?month={{ month }}">Excel mes</a>{% endif %}
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px; margin-bottom:14px;">
+        <div class="muted" style="display:flex; gap:16px; flex-wrap:wrap;">
+          <div><strong>{{ summary.total_days_with_orders }}</strong> d&iacute;as con rutas</div>
+          <div><strong>{{ summary.total_orders }}</strong> pedidos en el mes</div>
+          <div><strong>{{ summary.total_packages }}</strong> bultos en el mes</div>
+          <div><strong>{{ summary.total_warnings }}</strong> avisos &#9888;</div>
+        </div>
+      </div>
+
+      <div class="grid-month">
+        <div class="dow">L</div><div class="dow">M</div><div class="dow">X</div><div class="dow">J</div><div class="dow">V</div><div class="dow">S</div><div class="dow">D</div>
+
+        {% for cell in calendar_cells %}
+          {% if cell.is_empty %}
+            <div class="day empty"></div>
+          {% else %}
+            <div class="day {% if cell.is_holiday %}holiday-day{% endif %}" data-day-num="{{ cell.day }}">
+              <div class="day-top">
+                <div class="day-num">{{ cell.day }}</div><span class="day-weekday-short" aria-hidden="true"></span>
+                {% if cell.has_route %}
+                  <span class="pill">{{ cell.orders }} pedidos &middot; {{ cell.packages }} bultos</span>
+                {% endif %}
+              </div>
+
+              <div class="day-body">
+                {% if cell.is_holiday %}
+                  <div class="holiday-tag">FESTIVO</div>
+                {% endif %}
+                {% if cell.has_route %}
+                  {% if cell.has_long_packages %}
+                    <div class="planner-long-alert" title="Hay al menos un bulto de 450 cm o mas">
+                      <span class="planner-long-icon" aria-hidden="true">&harr;</span>
+                      <span>450+ cm</span>
+                    </div>
+                  {% endif %}
+                  <div class="planner-route-list" style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
+                    {% for route in cell.routes %}
+                      <a
+                        class="primary-link planner-route-link {% if route.all_delivered %}primary-link-complete{% elif route.is_contracted %}primary-link-contracted{% endif %}"
+                        href="/routes/{{ route.id }}?month={{ month }}"
+                        data-route-id="{{ route.id }}"
+                        data-route-label="{{ route.label }}"
+                      >
+                        {% if route.warnings %}
+                          <span class="planner-route-warn" title="Esta ruta tiene incidencias">&#9888;</span>
+                        {% endif %}
+                        <span>{{ route.label }}{% if route.label == 'Ver ruta del d&iacute;a' %} &rarr;{% endif %}</span>
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <aside id="plannerSplitRight" class="planner-split-right" aria-hidden="true">
+      <div class="planner-split-bar">
+        <div class="planner-split-title-wrap">
+          <span class="planner-split-eyebrow">Detalle de ruta</span>
+          <strong id="plannerSplitTitle" class="planner-split-title">Ruta</strong>
+        </div>
+        <div class="planner-split-actions">
+          <a id="plannerSplitFullLink" class="btn secondary btn-sm" href="#">Pantalla completa</a>
+          <button id="plannerSplitClose" class="btn secondary btn-sm" type="button" aria-label="Cerrar panel de ruta">Cerrar &#10005;</button>
+        </div>
+      </div>
+      <div id="plannerSplitLoading" class="planner-split-loading" hidden>Cargando ruta...</div>
+      <iframe id="plannerRouteFrame" class="planner-route-frame" title="Detalle de la ruta seleccionada"></iframe>
+    </aside>
+  </div>
+
+  <script>
+    (function(){
+      const input = document.getElementById("holiday_date");
+      const button = document.getElementById("holidayToggleButton");
+      if(input && button) {
+        const holidays = new Set({{ holiday_days|tojson }});
+        function syncHolidayButton(){
+          const isMarked = holidays.has(input.value || "");
+          button.textContent = isMarked ? "Quitar festivo" : "Marcar festivo";
+          button.classList.toggle("is-remove", isMarked);
+        }
+        input.addEventListener("change", syncHolidayButton);
+        syncHolidayButton();
+      }
+
+      const layout = document.getElementById("plannerSplitLayout");
+      const rightPanel = document.getElementById("plannerSplitRight");
+      const frame = document.getElementById("plannerRouteFrame");
+      const titleEl = document.getElementById("plannerSplitTitle");
+      const fullLink = document.getElementById("plannerSplitFullLink");
+      const closeBtn = document.getElementById("plannerSplitClose");
+      const loadingEl = document.getElementById("plannerSplitLoading");
+      if(!layout || !rightPanel || !frame || !titleEl || !fullLink || !closeBtn) return;
+
+      const monthStr = "{{ month }}";
+      const weekdayLabels = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "S?"];
+      if (monthStr && monthStr.includes("-")) {
+        const [yy, mm] = monthStr.split("-").map(Number);
+        document.querySelectorAll(".day[data-day-num]").forEach(dayEl => {
+          const dd = parseInt(dayEl.dataset.dayNum || "0", 10);
+          if (!dd) return;
+          const dt = new Date(yy, mm - 1, dd);
+          const wd = dt.getDay();
+          const span = dayEl.querySelector(".day-weekday-short");
+          if (span) span.textContent = weekdayLabels[wd];
+          if (wd === 0) dayEl.classList.add("is-sunday");
+        });
+      }
+
+      let activeLink = null;
+
+      function openRoutePanel(link) {
+        const href = link.getAttribute("href");
+        if (!href) return;
+        const embedHref = href + (href.includes("?") ? "&" : "?") + "embed=1";
+        const label = link.dataset.routeLabel || link.textContent.trim();
+
+        if (activeLink) activeLink.classList.remove("is-selected-route");
+        activeLink = link;
+        activeLink.classList.add("is-selected-route");
+
+        titleEl.textContent = label;
+        fullLink.setAttribute("href", href);
+        rightPanel.setAttribute("aria-hidden", "false");
+        document.body.classList.add("planner-split-active");
+        layout.classList.add("is-split-open");
+
+        if (loadingEl) loadingEl.hidden = false;
+        frame.src = embedHref;
+      }
+
+      function closeRoutePanel() {
+        layout.classList.remove("is-split-open");
+        document.body.classList.remove("planner-split-active");
+        rightPanel.setAttribute("aria-hidden", "true");
+        if (activeLink) {
+          activeLink.classList.remove("is-selected-route");
+          activeLink = null;
+        }
+        setTimeout(() => {
+          if (!layout.classList.contains("is-split-open")) {
+            frame.removeAttribute("src");
+          }
+        }, 360);
+      }
+
+      frame.addEventListener("load", function () {
+        if (loadingEl) loadingEl.hidden = true;
+      });
+
+      document.querySelectorAll(".planner-route-link").forEach(link => {
+        link.addEventListener("click", function (event) {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          if (window.innerWidth <= 980) return;
+          event.preventDefault();
+          openRoutePanel(link);
+        });
+      });
+
+      closeBtn.addEventListener("click", closeRoutePanel);
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && layout.classList.contains("is-split-open")) {
+          closeRoutePanel();
+        }
+      });
+    })();
+  </script>
+{% endblock %}

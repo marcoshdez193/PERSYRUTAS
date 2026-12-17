@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="section-head">
+    <div>
+      <h1>Pedidos de {{ client.name }}</h1>
+      <p class="muted page-subtitle">
+        C&oacute;digo cliente: <strong>{{ client.client_no or '-' }}</strong>
+        &middot; Direcci&oacute;n: <strong>{{ address_text or '-' }}</strong>
+        &middot; Total pedidos: <strong>{{ orders_total }}</strong>
+      </p>
+    </div>
+    <a class="btn secondary" href="/clients">Volver a clientes</a>
+  </div>
+
+  <div class="filter-pills">
+    <a class="btn {% if current_status == 'all' %}primary{% else %}secondary{% endif %}" href="/clients/{{ client.id }}/orders?status=all">Todos ({{ status_counts['all'] }})</a>
+    <a class="btn {% if current_status == 'pending' %}primary{% else %}secondary{% endif %}" href="/clients/{{ client.id }}/orders?status=pending">Pendientes ({{ status_counts['pending'] }})</a>
+    <a class="btn {% if current_status == 'scheduled' %}primary{% else %}secondary{% endif %}" href="/clients/{{ client.id }}/orders?status=scheduled">Programados ({{ status_counts['scheduled'] }})</a>
+    <a class="btn {% if current_status == 'delivered' %}primary{% else %}secondary{% endif %}" href="/clients/{{ client.id }}/orders?status=delivered">Entregados ({{ status_counts['delivered'] }})</a>
+  </div>
+
+  <form id="clientOrdersForm" method="post" class="bulk-toolbar">
+    <span class="bulk-count"><span id="clientOrdersSelectedCount">0</span> seleccionados</span>
+    <label class="bulk-inline">
+      Fecha env&iacute;o
+      <input id="clientOrdersShipDate" type="date" name="ship_date">
+    </label>
+    <button id="clientOrdersShipBtn" class="btn secondary" type="submit" formaction="/clients/{{ client.id }}/orders/ship-date-bulk?status={{ current_status }}" formmethod="post" disabled>Actualizar env&iacute;o</button>
+    <label class="bulk-inline">
+      Fecha entrega
+      <input id="clientOrdersDeliveryDate" type="date" name="delivery_date">
+    </label>
+    <button id="clientOrdersDeliveryBtn" class="btn secondary" type="submit" formaction="/clients/{{ client.id }}/orders/delivery-date-bulk?status={{ current_status }}" formmethod="post" disabled>Actualizar entrega</button>
+    <button id="clientOrdersUndeliverBtn" class="btn secondary" type="submit" formaction="/clients/{{ client.id }}/orders/undeliver-bulk?status={{ current_status }}" formmethod="post" disabled>Quitar entrega</button>
+
+    <div class="tablewrap" style="width:100%; margin-top:4px;">
+      <table class="table client-table">
+        <thead>
+          <tr>
+            <th style="width:40px;" class="center"><input id="clientOrdersSelectAll" class="row-select" type="checkbox" aria-label="Seleccionar todos"></th>
+            <th>N&uacute;mero de pedido</th>
+            <th>Referencia</th>
+            <th>Estado</th>
+            <th>Fecha de env&iacute;o</th>
+            <th>Fecha de entrega</th>
+            <th>Fecha de creaci&oacute;n</th>
+            <th aria-label="Opciones"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td class="center"><input class="row-select js-client-order-select" type="checkbox" name="order_no" value="{{ o.order_no }}" aria-label="Seleccionar {{ o.order_no }}"></td>
+            <td class="mono">
+              {{ o.order_no }}
+              {% if o.incidents %}<a class="incident-warning" href="/incidents?order_no={{ o.order_no|urlencode }}" title="{{ o.incidents|length }} incidencia(s)">&#9888;</a>{% endif %}
+            </td>
+            <td>{{ o.reference or '-' }}</td>
+            <td><span class="status-badge status-{{ o.status_code }}">{{ o.status_label }}</span></td>
+            <td class="mono">{{ o.ship_date_human or '-' }}</td>
+            <td class="mono">{{ o.delivery_date_human or '-' }}</td>
+            <td class="mono">{{ o.created_at_human or '-' }}</td>
+            <td class="orders-menu-cell">
+              <div class="orders-menu-wrap">
+                <button type="button" class="orders-menu-trigger {{ 'has-incident' if o.incidents else '' }}" aria-haspopup="menu" aria-expanded="false" aria-label="Acciones del pedido {{ o.order_no }}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle>
+                  </svg>
+                </button>
+                <div class="orders-action-menu" role="menu" hidden>
+                  <div class="orders-action-menu-head">Acciones</div>
+                  <a class="orders-action-item" role="menuitem" href="/order/{{ o.order_no }}/edit?next={{ view_url|urlencode }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Editar</span>
+                  </a>
+                  <a class="orders-action-item {{ 'is-incident' if o.incidents else '' }}" role="menuitem" href="/incidents?order_no={{ o.order_no|urlencode }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>{{ 'Ver incidencia' if o.incidents else 'A?adir incidencia' }}</span>
+                  </a>
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="muted">No hay pedidos para este cliente con el filtro actual.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+
+  <script>
+    (function () {
+      const selectAll = document.getElementById("clientOrdersSelectAll");
+      const selections = Array.from(document.querySelectorAll(".js-client-order-select"));
+      const countEl = document.getElementById("clientOrdersSelectedCount");
+      const shipInput = document.getElementById("clientOrdersShipDate");
+      const shipBtn = document.getElementById("clientOrdersShipBtn");
+      const deliveryInput = document.getElementById("clientOrdersDeliveryDate");
+      const deliveryBtn = document.getElementById("clientOrdersDeliveryBtn");
+      const undeliverBtn = document.getElementById("clientOrdersUndeliverBtn");
+
+      if (!countEl || !shipInput || !shipBtn || !deliveryInput || !deliveryBtn || !undeliverBtn) return;
+
+      function syncClientOrdersBulk() {
+        const checked = selections.filter(el => el.checked);
+        countEl.textContent = String(checked.length);
+        shipBtn.disabled = checked.length === 0 || !shipInput.value;
+        deliveryBtn.disabled = checked.length === 0 || !deliveryInput.value;
+        undeliverBtn.disabled = checked.length === 0;
+        if (selectAll) {
+          selectAll.checked = checked.length > 0 && checked.length === selections.length;
+          selectAll.indeterminate = checked.length > 0 && checked.length < selections.length;
+        }
+      }
+
+      if (selectAll) {
+        selectAll.addEventListener("change", function () {
+          selections.forEach(el => { el.checked = selectAll.checked; });
+          syncClientOrdersBulk();
+        });
+      }
+
+      selections.forEach(el => el.addEventListener("change", syncClientOrdersBulk));
+      shipInput.addEventListener("input", syncClientOrdersBulk);
+      deliveryInput.addEventListener("input", syncClientOrdersBulk);
+      syncClientOrdersBulk();
+    })();
+  </script>
+{% endblock %}

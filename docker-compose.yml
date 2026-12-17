@@ -1,0 +1,24 @@
+services:
+  persyrutas:
+    container_name: persyrutas
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./data:/srv/persyrutas/data
+      - ./pdf_inbox:/srv/persyrutas/pdf_inbox
+      - ./pdf_processed:/srv/persyrutas/pdf_processed
+      - ./pdf_error:/srv/persyrutas/pdf_error
+      - ./backups:/srv/persyrutas/backups
+      - ./order_attachments:/srv/persyrutas/order_attachments
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

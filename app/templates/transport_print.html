@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Transporte</title>
+  <style>
+    body {
+      margin: 14px;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #111;
+      font-size: 12px;
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0.2px;
+    }
+    .sheet-route-name {
+      font-size: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .meta {
+      margin-top: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    thead th {
+      border: 1px solid #666;
+      background: #f2f2f2;
+      padding: 4px 5px;
+      font-size: 11px;
+      text-transform: uppercase;
+      text-align: left;
+    }
+    tbody td {
+      border-top: 1px solid #c7c7c7;
+      padding: 4px 5px;
+      vertical-align: top;
+      word-wrap: break-word;
+    }
+    .center { text-align: center; }
+    .mono { font-family: Consolas, "Courier New", monospace; }
+    .w-date { width: 14%; }
+    .w-route { width: 21%; }
+    .w-kms { width: 9%; }
+    .w-amount { width: 13%; }
+    .w-cost { width: 13%; }
+    .w-agency { width: 18%; }
+    .w-pct { width: 12%; }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      body { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet-head">
+    <h1>TRANSPORTE</h1>
+    <div class="sheet-route-name">LISTADO</div>
+  </div>
+  <div class="meta">
+    {% if date_from or date_to %}
+      Filtro fechas:
+      <strong>{{ date_from or '-' }}</strong>
+      a
+      <strong>{{ date_to or '-' }}</strong>
+      &nbsp;|&nbsp;
+    {% endif %}
+    Rutas: <strong>{{ summary.routes }}</strong>
+    &nbsp;|&nbsp;
+    Importe: <strong>{{ summary.amount_show }}</strong>
+    &nbsp;|&nbsp;
+    Coste: <strong>{{ summary.cost_show }}</strong>
+    &nbsp;|&nbsp;
+    %: <strong>{{ summary.percentage_show or '-' }}</strong>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="w-date">Fecha</th>
+        <th class="w-route">Ruta</th>
+        <th class="w-kms">KMS</th>
+        <th class="w-amount">Importe</th>
+        <th class="w-cost">Coste</th>
+        <th class="w-agency">Agencia</th>
+        <th class="w-pct">Porcentaje</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.date or '-' }}</td>
+        <td>{{ row.route_name or '-' }}</td>
+        <td class="mono">{{ row.kms_show or '-' }}</td>
+        <td class="mono">{{ row.amount_show or '-' }}</td>
+        <td class="mono">{{ row.cost_show or '-' }}</td>
+        <td>{{ row.agency or '-' }}</td>
+        <td class="mono">{{ row.percentage_show or '-' }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7">No hay rutas seleccionadas para imprimir.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

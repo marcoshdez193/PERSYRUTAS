@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="section-head persyvex-head">
+    <div>
+      <h1>PERSYVEX</h1>
+      <p class="muted">Carga un Excel .xlsx y completa la previsi&oacute;n, el estado y las notas desde esta tabla. Se leen las columnas N&uacute;mero, Obra, Fecha y CliNombre.</p>
+    </div>
+    <div class="inline-form persyvex-toolbar">
+      <form method="post" action="/persyvex/update" enctype="multipart/form-data" class="inline-form persyvex-upload-form">
+        <input type="hidden" name="status_filter" value="{{ status_filter }}">
+        <input class="field-input persyvex-file-input" type="file" name="file" accept=".xlsx" required>
+        <button class="btn secondary" type="submit">Actualizar</button>
+      </form>
+      <button class="btn primary" type="submit" form="persyvex-save-form" {% if not rows %}disabled{% endif %}>Guardar</button>
+      <button class="btn secondary persyvex-delete-btn" id="persyvex-delete-top" type="submit" form="persyvex-save-form" formaction="/persyvex/delete" formmethod="post" {% if not rows %}disabled{% endif %} hidden>Borrar seleccionados</button>
+      <form method="get" action="/persyvex" class="inline-form persyvex-filter-form">
+        <label class="muted persyvex-filter-label" for="persyvex-status-filter">Estado</label>
+        <select id="persyvex-status-filter" name="status_filter" class="field-input persyvex-filter-select" onchange="this.form.submit()">
+          {% for opt in status_filter_options %}
+            <option value="{{ opt.value }}" {% if opt.value == status_filter %}selected{% endif %}>{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+
+  <div class="card note-card persyvex-note">
+    <span class="muted"><strong>{{ total_rows }}</strong> pedidos cargados.</span>
+  </div>
+
+  <form method="post" action="/persyvex/save" id="persyvex-save-form">
+    <input type="hidden" name="status_filter" value="{{ status_filter }}">
+    <div class="tablewrap">
+      <table class="table persyvex-table">
+        <thead>
+          <tr>
+            <th>Pedido</th>
+            <th>Cliente</th>
+            <th>Referencia</th>
+            <th>Fecha</th>
+            <th>Previsi&oacute;n</th>
+            <th>Estado</th>
+            <th>Enrutar</th>
+            <th>Notas</th>
+            <th class="center">
+              <input type="checkbox" id="persyvex-select-all" class="persyvex-row-check">
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="mono">{{ row.pedido }}</td>
+              <td><div class="persyvex-text-clip" title="{{ row.cliente or '' }}">{{ row.cliente or '-' }}</div></td>
+              <td><div class="persyvex-text-clip" title="{{ row.referencia or '' }}">{{ row.referencia or '-' }}</div></td>
+              <td class="center">{{ row.fecha or '-' }}</td>
+              <td>
+                <input
+                  class="field-input persyvex-cell-input"
+                  type="date"
+                  name="prevision_{{ row.id }}"
+                  value="{{ row.prevision_input or '' }}"
+                >
+              </td>
+              <td>
+                <select
+                  class="field-input persyvex-cell-input persyvex-status-select persyvex-status-{{ row.estado_value|lower|replace(' ', '-') }}"
+                  name="estado_{{ row.id }}"
+                >
+                  {% for status in status_options %}
+                    <option value="{{ status }}" {% if status == row.estado_value %}selected{% endif %}>{{ status }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="center">
+                <button
+                  class="btn secondary btn-sm persyvex-enrutar-btn"
+                  type="submit"
+                  formaction="/persyvex/enrutar"
+                  formmethod="post"
+                  name="row_id"
+                  value="{{ row.id }}"
+                >Enrutar</button>
+              </td>
+              <td>
+                <textarea
+                  class="field-input persyvex-cell-textarea"
+                  name="notas_{{ row.id }}"
+                  rows="2"
+                >{{ row.notas or '' }}</textarea>
+              </td>
+              <td class="center">
+                <input type="checkbox" name="selected_row" value="{{ row.id }}" class="persyvex-row-check persyvex-row-selector">
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="9" class="muted center">A&uacute;n no hay datos de PERSYVEX cargados.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="actions bottom persyvex-bottom-actions">
+      <button class="btn primary" type="submit" {% if not rows %}disabled{% endif %}>Guardar</button>
+    </div>
+  </form>
+  <script>
+    (function () {
+      const selectAll = document.getElementById('persyvex-select-all');
+      const rowChecks = Array.from(document.querySelectorAll('.persyvex-row-selector'));
+      const deleteBtn = document.getElementById('persyvex-delete-top');
+      if (!deleteBtn || !rowChecks.length) return;
+
+      const syncDeleteButton = () => {
+        const selectedCount = rowChecks.filter((item) => item.checked).length;
+        deleteBtn.hidden = selectedCount === 0;
+        deleteBtn.disabled = selectedCount === 0;
+        if (selectAll) {
+          selectAll.checked = selectedCount > 0 && selectedCount === rowChecks.length;
+          selectAll.indeterminate = selectedCount > 0 && selectedCount < rowChecks.length;
+        }
+      };
+
+      if (selectAll) {
+        selectAll.addEventListener('change', () => {
+          rowChecks.forEach((item) => { item.checked = selectAll.checked; });
+          syncDeleteButton();
+        });
+      }
+
+      rowChecks.forEach((item) => {
+        item.addEventListener('change', syncDeleteButton);
+      });
+
+      const statusClass = (value) => {
+        const normalized = (value || '').toLowerCase();
+        if (normalized === 'procesado') return 'persyvex-status-procesado';
+        if (normalized === 'en produccion') return 'persyvex-status-en-produccion';
+        return 'persyvex-status-recibido';
+      };
+
+      document.querySelectorAll('.persyvex-status-select').forEach((select) => {
+        const syncStatus = () => {
+          select.classList.remove(
+            'persyvex-status-recibido',
+            'persyvex-status-procesado',
+            'persyvex-status-en-produccion',
+          );
+          select.classList.add(statusClass(select.value));
+        };
+        select.addEventListener('change', syncStatus);
+        syncStatus();
+      });
+
+      syncDeleteButton();
+    })();
+  </script>
+{% endblock %}

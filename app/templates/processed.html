@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="section-head processed-head">
+  <div class="processed-head-copy">
+    <h1>Procesados</h1>
+    <p class="muted page-subtitle">Registro de descargas e importaciones autom&aacute;ticas de Univers de los &uacute;ltimos d&iacute;as.</p>
+  </div>
+  <div class="actions-inline">
+    <form method="post" action="/processed/run">
+      <button class="btn primary" type="submit">Ejecutar ahora</button>
+    </form>
+  </div>
+</div>
+
+<div class="processed-status-grid">
+  <div class="processed-status-card">
+    <div class="processed-status-line">
+      <span class="processed-status-label">Automatizaci&oacute;n</span>
+      <span class="processed-status-value">
+      {% if univers_status.ready %}
+        Activa
+      {% elif univers_status.enabled %}
+        Pendiente de configurar
+      {% else %}
+        Desactivada
+      {% endif %}
+      </span>
+      <span class="muted processed-status-help">
+      {% if univers_status.ready %}
+        Revisi&oacute;n programada de Univers y ejecuci&oacute;n manual disponibles.
+      {% elif univers_status.enabled %}
+        Falta configurar usuario y/o contrase&ntilde;a de Univers en el servidor.
+      {% else %}
+        La automatizaci&oacute;n est&aacute; desactivada por configuraci&oacute;n.
+      {% endif %}
+      </span>
+    </div>
+  </div>
+  <div class="processed-status-card">
+    <div class="processed-status-line">
+      <span class="processed-status-label">Horario</span>
+      <span class="processed-status-value">{{ univers_status.schedule_text }}</span>
+      <span class="muted processed-status-help">Se revisan los pedidos del d&iacute;a actual y se descarga el PDF franc&eacute;s.</span>
+    </div>
+  </div>
+  <div class="processed-status-card">
+    <div class="processed-status-line">
+      <span class="processed-status-label">Origen</span>
+      <span class="processed-status-value processed-status-url">{{ univers_status.base_url or "-" }}</span>
+      <span class="muted processed-status-help">Usuario configurado: {% if univers_status.username_configured %}s&iacute;{% else %}no{% endif %} &middot; Contrase&ntilde;a configurada: {% if univers_status.password_configured %}s&iacute;{% else %}no{% endif %}</span>
+    </div>
+  </div>
+</div>
+
+<div class="tablewrap">
+  <table class="table processed-table">
+    <thead>
+      <tr>
+        <th style="width:165px;">Fecha</th>
+        <th style="width:110px;">Origen</th>
+        <th style="width:90px;">Nivel</th>
+        <th>Mensaje</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in logs %}
+      <tr>
+        <td class="mono">{{ item.created_at.strftime("%d/%m/%y %H:%M") if item.created_at else "-" }}</td>
+        <td>{{ item.source or "-" }}</td>
+        <td>
+          <span class="processed-level processed-level-{{ item.level or 'info' }}">
+            {{ (item.level or "info")|upper }}
+          </span>
+        </td>
+        <td>{{ item.message or "-" }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="4" class="muted">Aun no hay registros de automatizacion.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

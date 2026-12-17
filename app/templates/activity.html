@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="admin-page">
+  <div class="admin-heading">
+    <div><p class="eyebrow">Administración</p><h1>Historial de pedidos</h1><p class="muted">Últimas 500 modificaciones realizadas sobre pedidos.</p></div>
+    <a class="btn" href="/admin/users">Gestionar usuarios</a>
+  </div>
+  <form class="activity-filter" method="get" action="/admin/activity">
+    <label for="activity-user">Usuario</label>
+    <select id="activity-user" name="username" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for user in users %}<option value="{{ user['username'] }}" {% if selected == user['username'] %}selected{% endif %}>{{ user['display_name'] }} · {{ user['username'] }}</option>{% endfor %}
+    </select>
+  </form>
+  <div class="activity-table-wrap">
+    <table class="activity-table">
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalles</th><th>Resultado</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row['created_at'].replace('T', ' ') }}</td>
+          <td><strong>{{ row['username'] }}</strong></td>
+          <td><strong>{{ row['action'] }}</strong></td>
+          <td class="activity-details">
+            <details>
+              <summary>Ver cambios</summary>
+              <div class="activity-detail-text">{{ row['friendly_details'] }}</div>
+            </details>
+          </td>
+          <td><span class="activity-result {% if row['status'] < 400 %}is-ok{% else %}is-error{% endif %}">{% if row['status'] < 400 %}Guardado{% else %}Error{% endif %}</span></td>
+          <td>{{ row['ip'] }}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="muted">Todavía no hay modificaciones de pedidos registradas.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

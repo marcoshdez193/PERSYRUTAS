@@ -1,0 +1,20 @@
+# Ejemplo orientativo para ejecutar PERSY RUTAS en servidor
+
+PERSY_APP_TITLE=PERSY RUTAS
+PERSY_APP_ENV=server
+PERSY_DATA_DIR=C:\persyrutas\data
+PERSY_DB_PATH=C:\persyrutas\data\transporte.db
+PERSY_PDF_INBOX_DIR=C:\persyrutas\pdf_inbox
+PERSY_PDF_PROCESSED_DIR=C:\persyrutas\pdf_processed
+PERSY_PDF_ERROR_DIR=C:\persyrutas\pdf_error
+PERSY_ORDER_ATTACHMENTS_DIR=C:\persyrutas\order_attachments
+PERSY_BACKUP_ROOT=C:\persyrutas\backups
+
+# Automatizacion Univers
+PERSY_UNIVERS_ENABLED=1
+PERSY_UNIVERS_BASE_URL=http://comunicacion.univers-home.com/
+PERSY_UNIVERS_USERNAME=persycom
+PERSY_UNIVERS_PASSWORD=lg7891bq
+PERSY_UNIVERS_START_TIME=06:30
+PERSY_UNIVERS_END_TIME=16:00
+PERSY_UNIVERS_INTERVAL_MINUTES=30

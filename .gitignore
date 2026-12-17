@@ -1,0 +1,35 @@
+# Entorno y credenciales
+.env
+univers_credenciales_local.bat
+
+# Entorno virtual y caché de Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Datos en ejecución, BD, adjuntos y PDFs
+data/
+backups/
+order_attachments/
+pdf_inbox/
+pdf_processed/
+pdf_error/
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos locales, backups antiguos y temporales
+VERSIONES/
+.agents/
+.codex/
+*.tgz
+*.DS_Store
+tmp_*
+ps_*.txt
+0
+pedidos_sin_precio.txt
+Resultado_Pedidos_Precios.xlsx
+scripts/backup_restore_history.log
+scripts/restore_validation/

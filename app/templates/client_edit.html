@@ -1,0 +1,50 @@
+﻿{% extends "base.html" %}
+
+{% block content %}
+  <div class="section-head">
+    <div>
+      <h1>{{ "Nuevo cliente" if is_new else "Editar cliente" }}</h1>
+      <p class="muted page-subtitle">Datos habituales de entrega del cliente.</p>
+    </div>
+    <a class="btn secondary" href="/clients">Volver</a>
+  </div>
+
+  <form method="post">
+    <div class="form-grid-2">
+      <div class="form-field">
+        <label for="name">Nombre cliente</label>
+        <input id="name" type="text" name="name" value="{{ c.name if c else '' }}" required>
+      </div>
+
+      <div class="form-field">
+        <label for="client_no">N&ordm; cliente</label>
+        <input id="client_no" type="text" name="client_no" value="{{ c.client_no if c else '' }}">
+      </div>
+
+      <div class="form-field">
+        <label for="phone">Tel&eacute;fono</label>
+        <input id="phone" type="text" name="phone" value="{{ c.phone if c else '' }}">
+      </div>
+
+      <div class="form-field form-field-wide">
+        <label for="address_line">Direcci&oacute;n</label>
+        <input id="address_line" type="text" name="address_line" value="{{ c.address_line if c else '' }}" placeholder="Ej: ROUTE DE CHERVEUX" required>
+      </div>
+
+      <div class="form-field form-field-wide">
+        <label for="postal_city">CP / Ciudad</label>
+        <input id="postal_city" type="text" name="postal_city" value="{{ c.postal_city if c else '' }}" placeholder="Ej: 79000 - NIORT o AD-500 - ANDORRA LA VELLA" pattern="^\s*(?:\d{4,5}|[A-Za-z]{2}\s*-?\s*\d{3})\s*[-,]?\s*.+$" title="Formato recomendado: 79000 - NIORT o AD-500 - ANDORRA LA VELLA" required>
+      </div>
+
+      <div class="form-field form-field-wide">
+        <label for="info_text">+INFO</label>
+        <input id="info_text" type="text" name="info_text" value="{{ c.info_text if c else '' }}" placeholder="Ej: entregar por la ma&ntilde;ana">
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:14px;">
+      <button class="btn primary" type="submit">Guardar</button>
+    </div>
+  </form>
+{% endblock %}
+

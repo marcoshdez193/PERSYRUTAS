@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="admin-page">
+  <div class="admin-heading">
+    <div><p class="eyebrow">Administración</p><h1>Usuarios</h1><p class="muted">Cada persona accede con su propia cuenta.</p></div>
+    <a class="btn" href="/admin/activity">Ver actividad</a>
+  </div>
+
+  <form class="admin-create" method="post" action="/admin/users">
+    <div><label for="display_name">Nombre</label><input id="display_name" name="display_name" required maxlength="80"></div>
+    <div><label for="username">Usuario</label><input id="username" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]+"></div>
+    <div><label for="password">Contraseña inicial</label><input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+    <div><label for="role">Perfil</label><select id="role" name="role"><option value="user">Usuario general</option><option value="univers">Usuario Univers</option></select></div>
+    <button class="btn primary" type="submit">Crear usuario</button>
+  </form>
+
+  <section class="admin-backup" aria-labelledby="backup-title">
+    <div>
+      <h2 id="backup-title">Copia de seguridad</h2>
+      <p class="muted">Crea ahora una copia fechada de la base de datos y la sube a Google Drive.</p>
+    </div>
+    <form method="post" action="/admin/backup">
+      <button class="btn primary" type="submit">Crear copia ahora</button>
+    </form>
+  </section>
+
+  <div class="admin-list">
+    {% for user in users %}
+    <article class="admin-user">
+      <div class="admin-user-main">
+        <strong>{{ user['display_name'] }}</strong>
+        <span>@{{ user['username'] }}</span>
+        {% if user['role'] == 'admin' %}<span class="status-pill">Administrador</span>{% endif %}
+        {% if user['role'] == 'univers' %}<span class="status-pill univers">Univers</span>{% endif %}
+        <span class="status-pill {{ 'ok' if user['active'] else 'off' }}">{{ 'Activo' if user['active'] else 'Desactivado' }}</span>
+      </div>
+      <div class="admin-user-actions">
+        {% if user['role'] != 'univers' %}
+        <form method="post" action="/admin/users/{{ user['username'] }}/sensitive-data" class="sensitive-toggle-form">
+          <span>Datos sensibles</span>
+          <button
+            class="permission-switch {{ 'is-on' if user['sensitive_data'] else '' }}"
+            type="submit"
+            role="switch"
+            aria-checked="{{ 'true' if user['sensitive_data'] else 'false' }}"
+            aria-label="Datos sensibles para {{ user['display_name'] }}"
+            title="{{ 'Desactivar' if user['sensitive_data'] else 'Activar' }} acceso a importes, Estadísticas y Transporte"
+          ><span aria-hidden="true"></span></button>
+        </form>
+        {% else %}
+        <span class="sensitive-toggle-form univers-locked">Sin datos sensibles</span>
+        {% endif %}
+        <form method="post" action="/admin/users/{{ user['username'] }}/password">
+          <input name="password" type="password" minlength="8" required placeholder="Nueva contraseña" autocomplete="new-password">
+          <button class="btn" type="submit">Cambiar</button>
+        </form>
+        {% if user['role'] != 'admin' %}
+        <form method="post" action="/admin/users/{{ user['username'] }}/toggle">
+          <button class="btn" type="submit" {% if user['role'] == 'univers' and not request.state.user['sensitive_data'] %}disabled title="Necesitas acceso a datos sensibles"{% endif %}>{{ 'Desactivar' if user['active'] else 'Activar' }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

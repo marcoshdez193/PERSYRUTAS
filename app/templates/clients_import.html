@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 style="margin:0 0 6px 0;">Importar clientes</h1>
+  <p class="muted" style="margin:0 0 14px 0;">
+    Importa/actualiza clientes desde el archivo Excel.
+  </p>
+
+  <div class="card" style="padding:14px;">
+    <p class="muted" style="margin:0 0 10px 0;">
+      Ruta esperada: <span class="mono">{{ xlsx_path }}</span>
+    </p>
+
+    {% if not xlsx_exists %}
+      <p style="margin:0 0 12px 0;">
+        ⚠ No se encuentra el Excel. Copia el archivo en esa ruta (por ejemplo: <span class="mono">T:\Clientes.xlsx</span>).
+      </p>
+    {% endif %}
+
+    <form method="post" action="/clients/import">
+      <button class="primary" type="submit" {% if not xlsx_exists %}disabled{% endif %}>Importar ahora</button>
+      <a class="secondary" href="/clients" style="margin-left:8px;">Volver</a>
+    </form>
+  </div>
+{% endblock %}

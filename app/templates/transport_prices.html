@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="section-head transport-heading">
+    <div>
+      <h1>Precios pendientes</h1>
+      <p class="muted">Añade rápidamente el importe de los pedidos que todavía no tienen precio.</p>
+    </div>
+    <a class="btn secondary" href="/transport">Volver a Transporte</a>
+  </div>
+
+  <form method="post" action="/transport/prices">
+    <div class="transport-actions">
+      <span class="muted">{{ orders|length }} pedidos pendientes</span>
+      <button class="btn" type="submit">Guardar precios</button>
+    </div>
+    <div class="tablewrap">
+      <table class="table transport-table">
+        <thead><tr><th>Pedido</th><th>Fecha de ruta</th><th>Cliente</th><th>Referencia</th><th>Precio</th></tr></thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td><div class="transport-price-order"><strong>{{ order.order_no }}</strong><a href="/order/{{ order.order_no }}/edit?next=/transport/prices">Abrir pedido</a></div></td>
+              <td>{{ order.ship_date.strftime('%d/%m/%Y') if order.ship_date else '-' }}</td>
+              <td>{{ order.client_name or '-' }}</td>
+              <td>{{ order.reference or '-' }}</td>
+              <td><input class="field-input transport-price-input" type="number" name="price_{{ order.order_no }}" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" aria-label="Precio del pedido {{ order.order_no }}"></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5">Todos los pedidos tienen precio.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+{% endblock %}

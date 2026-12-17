@@ -1,0 +1,625 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set is_manual_order = (not is_new) and ((o.source or '') == 'manual') %}
+{% if is_manual_order %}
+<form id="attachment-form" method="post" action="/order/{{ o.order_no }}/attachment" enctype="multipart/form-data" class="attachment-upload-form">
+  <input type="hidden" name="next" value="{{ '/order/' ~ o.order_no ~ '/edit' }}">
+  <input id="attachment_file" type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf" class="attachment-hidden-input">
+</form>
+{% endif %}
+
+<div class="order-detail-shell">
+  <div class="order-detail-head">
+    <div class="order-detail-title-group">
+      <a href="{{ next_url or '/queue' }}" class="edit-back-icon-btn" aria-label="Volver" title="Volver">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </a>
+      <h1 class="order-detail-title">{% if is_new %}Nuevo pedido{% else %}Pedido {{ o.order_no }}{% endif %}</h1>
+
+      {% if not is_new %}
+        {% if o.status_code == "delivered" and o.delivery_date_human %}
+          <span class="order-status-pill status-{{ o.status_code }}">{{ o.status_label }} &middot; {{ o.delivery_date_human }}</span>
+        {% elif o.status_code == "scheduled" and o.ship_date_human %}
+          <span class="order-status-pill status-{{ o.status_code }}">{{ o.status_label }} &middot; {{ o.ship_date_human }}</span>
+        {% else %}
+          <span class="order-status-pill status-{{ o.status_code }}">{{ o.status_label }}</span>
+        {% endif %}
+        {% if o.incidents %}
+          <a class="incident-warning incident-warning-head" href="/incidents?order_no={{ o.order_no|urlencode }}">&#9888; {{ o.incidents|length }} incidencia(s)</a>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if is_new %}
+    <form method="post" action="/order/new/whatsapp-parse" class="whatsapp-inline-form">
+      <input type="hidden" name="next" value="{{ next_url or '/queue' }}">
+      <label class="whatsapp-inline-label" for="whatsapp_text">
+        <span>PDO.</span>
+        <span class="whatsapp-mini-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path fill="currentColor" d="M12 2a10 10 0 0 0-8.66 15l-1.1 4.02 4.13-1.08A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.07-1.11l-.29-.17-2.45.64.65-2.39-.19-.3A8 8 0 1 1 12 20Zm4.23-5.18c-.23-.11-1.37-.67-1.58-.75-.21-.08-.37-.11-.52.11-.15.23-.6.75-.74.91-.13.15-.27.17-.5.06-.23-.11-.97-.36-1.84-1.16-.68-.6-1.14-1.35-1.27-1.58-.13-.23-.01-.35.1-.46.1-.1.23-.27.34-.4.11-.13.15-.23.23-.38.08-.15.04-.29-.02-.4-.06-.11-.52-1.25-.71-1.72-.19-.45-.39-.39-.52-.4h-.44c-.15 0-.4.06-.61.29-.21.23-.81.79-.81 1.92 0 1.13.83 2.23.94 2.38.11.15 1.61 2.46 3.89 3.45.54.23.97.37 1.3.47.55.17 1.06.15 1.46.09.45-.07 1.37-.56 1.56-1.1.19-.54.19-1 .13-1.1-.06-.1-.21-.15-.44-.27Z"/>
+          </svg>
+        </span>
+      </label>
+      <input id="whatsapp_text" type="text" name="whatsapp_text" value="" class="whatsapp-inline-input" autocomplete="off">
+      <button type="submit" class="btn secondary whatsapp-inline-btn">Interpretar</button>
+    </form>
+    {% endif %}
+
+    {% if not is_new %}
+    <div class="order-detail-head-right">
+      <div id="delivery_date_wrap" class="order-delivery-date-inline" {% if not o.delivery_date %}style="display:none;"{% endif %}>
+        <label class="order-field-label" for="delivery_date">Fecha de entrega</label>
+        <input id="delivery_date" class="field-input order-field-input" type="date" name="delivery_date" value="{{ o.delivery_date_str }}" form="order-form">
+      </div>
+      <div class="order-header-switch">
+        <span class="order-switch-label" id="delivered-label">Entregado</span>
+        <input id="delivered" class="sr-only" type="checkbox" name="delivered" value="1" form="order-form" {% if o.delivery_date %}checked{% endif %}>
+        <button
+          type="button"
+          class="ui-switch"
+          role="switch"
+          aria-checked="{{ 'true' if o.delivery_date else 'false' }}"
+          aria-labelledby="delivered-label"
+          data-switch-for="delivered"
+        >
+          <span class="ui-switch-thumb"></span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <form id="order-form" method="post" class="order-detail-form" action="{% if is_new %}/order/new{% else %}/order/{{ o.order_no }}/edit{% endif %}">
+    <input type="hidden" name="next" value="{{ next_url or '/queue' }}">
+    {% if is_new and persyvex_row_id %}
+      <input type="hidden" name="persyvex_row_id" value="{{ persyvex_row_id }}">
+    {% endif %}
+
+    <div class="edit-two-cols">
+      <section class="edit-panel-card" aria-labelledby="panel-pedido-title">
+        <h2 id="panel-pedido-title" class="edit-panel-heading">Pedido</h2>
+
+        <div class="edit-row-3">
+          {% if is_new %}
+          <div class="edit-field">
+            <label class="order-field-label" for="order_no">N&ordm; de pedido</label>
+            <input id="order_no" class="field-input order-field-input" type="text" name="order_no" value="{{ o.order_no or '' }}" placeholder="Ej: 260224" required>
+          </div>
+          {% else %}
+          <div class="edit-field">
+            <label class="order-field-label" for="order_no_new">N&ordm; de pedido</label>
+            <input id="order_no_new" class="field-input order-field-input" type="text" name="order_no_new" value="{{ o.order_no or '' }}" placeholder="Ej: 260224" required>
+          </div>
+          {% endif %}
+
+          <div class="edit-field">
+            <label class="order-field-label" for="reference">Referencia</label>
+            <input id="reference" class="field-input order-field-input" type="text" name="reference" value="{{ o.reference or '' }}" placeholder="Ej: CHABIRAND">
+          </div>
+
+          <div class="edit-field">
+            <label class="order-field-label" for="ship_date">Fecha de ruta</label>
+            <input id="ship_date" class="field-input order-field-input" type="date" name="ship_date" value="{{ o.ship_date_str }}">
+          </div>
+        </div>
+
+        <div class="edit-row-client">
+          <div class="edit-field">
+            <label class="order-field-label" for="client_name">Cliente</label>
+            <input id="client_name" class="field-input order-field-input" type="text" name="client_name" value="{{ o.client_name or '' }}" placeholder="Nombre cliente" autocomplete="off">
+            <div id="client_hint" class="muted client-hint" style="display:none;"></div>
+          </div>
+
+          <div class="edit-field">
+            <label class="order-field-label" for="client_code">C&oacute;digo cliente</label>
+            <input id="client_code" class="field-input order-field-input" type="text" name="client_code" value="{{ o.client_code or '' }}" placeholder="Ej: 984">
+          </div>
+        </div>
+
+        {% if is_new %}
+        <div class="edit-field">
+          <label class="order-field-label" for="package_qty">Bultos</label>
+          <input id="package_qty" class="field-input order-field-input" type="number" name="package_qty" min="1" step="1" value="{{ package_qty or '' }}" placeholder="Ej: 2">
+        </div>
+        {% endif %}
+
+        <div class="edit-field">
+          <label class="order-field-label" for="info_text">Info para el transportista</label>
+          <textarea id="info_text" class="field-input order-field-textarea" name="info_text" rows="3" placeholder="Ej: no recepciona de 13:30 a 15:30">{{ o.info_text or '' }}</textarea>
+        </div>
+
+        <div class="edit-switches-group">
+          <div class="edit-switch-row">
+            <span class="order-switch-label" id="is-agency-label">Sale por agencia externa</span>
+            <input id="is_agency" class="sr-only" type="checkbox" name="is_agency" value="1" {% if o.is_agency %}checked{% endif %}>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              aria-checked="{{ 'true' if o.is_agency else 'false' }}"
+              aria-labelledby="is-agency-label"
+              data-switch-for="is_agency"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="edit-switch-row">
+            <span class="order-switch-label" id="visible-univers-label">Visible para Univers</span>
+            <input id="visible_univers" class="sr-only" type="checkbox" name="visible_univers" value="1" {% if o.visible_univers %}checked{% endif %}>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              aria-checked="{{ 'true' if o.visible_univers else 'false' }}"
+              aria-labelledby="visible-univers-label"
+              data-switch-for="visible_univers"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="edit-panel-card" aria-labelledby="panel-entrega-title">
+        <h2 id="panel-entrega-title" class="edit-panel-heading">Entrega</h2>
+
+        <div class="edit-row-2">
+          <div class="edit-field">
+            <label class="order-field-label" for="phone">Tel&eacute;fono</label>
+            <input id="phone" class="field-input order-field-input" type="text" name="phone" value="{{ o.phone or '' }}" placeholder="+33 ...">
+          </div>
+
+          <div class="edit-field">
+            <label class="order-field-label" for="address_line">Direcci&oacute;n</label>
+            <input id="address_line" class="field-input order-field-input" type="text" name="address_line" value="{{ o.address_line or '' }}" placeholder="Calle ...">
+          </div>
+        </div>
+
+        <input id="postal_city" type="hidden" name="postal_city" value="{{ o.postal_city or '' }}">
+        <div class="edit-row-2">
+          <div class="edit-field">
+            <label class="order-field-label" for="postal_code_ui">C&oacute;digo postal</label>
+            <input id="postal_code_ui" class="field-input order-field-input" type="text" value="" placeholder="17120" required>
+          </div>
+
+          <div class="edit-field">
+            <label class="order-field-label" for="city_ui">Ciudad</label>
+            <input id="city_ui" class="field-input order-field-input" type="text" value="" placeholder="La Pera" required>
+          </div>
+        </div>
+
+        {% if request.state.user and request.state.user['sensitive_data'] %}
+        <div class="edit-row-2">
+          <div class="edit-field">
+            <label class="order-field-label" for="amount_ht">Importe (HT)</label>
+            <input id="amount_ht" class="field-input order-field-input is-money" type="text" name="amount_ht" value="{{ o.amount_ht or '' }}" placeholder="875,60 EUR">
+          </div>
+
+          <div class="edit-field">
+            <label class="order-field-label" for="transport_fee">Portes</label>
+            <input id="transport_fee" class="field-input order-field-input is-money" type="text" name="transport_fee" value="{{ o.transport_fee or '' }}" placeholder="0,00 EUR">
+          </div>
+        </div>
+        {% endif %}
+
+        {% if not is_new and has_client_habitual_address %}
+          <div class="edit-habitual-box">
+            <div class="edit-habitual-info">
+              <div class="edit-habitual-title">Direcci&oacute;n habitual del cliente</div>
+              <div class="edit-habitual-address">{{ client_address_text or 'No disponible' }}</div>
+              <div class="edit-habitual-meta">Este pedido usa: <strong>{{ 'habitual' if uses_habitual_address else 'especial' }}</strong></div>
+            </div>
+            {% if not uses_habitual_address %}
+            <button
+              class="btn secondary edit-habitual-btn"
+              type="submit"
+              formaction="/order/{{ o.order_no }}/use-client-address"
+              formmethod="post"
+              formnovalidate
+            >
+              Usar habitual
+            </button>
+            {% endif %}
+          </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="edit-footer-actions">
+      <div class="edit-footer-left">
+        {% if not is_new %}
+          <button
+            type="submit"
+            class="btn edit-btn-danger"
+            formaction="/order/{{ o.order_no }}/delete"
+            formmethod="post"
+            formnovalidate
+            onclick="return confirm('¿Está seguro de borrar este pedido? Esta opción no se podrá deshacer.')"
+          >
+            Borrar pedido
+          </button>
+        {% endif %}
+      </div>
+
+      <div class="edit-footer-right">
+        {% if is_manual_order %}
+          <button type="button" class="btn secondary edit-footer-btn" onclick="openAttachmentPicker()">{% if pdf_filename %}Cambiar archivo{% else %}Añadir archivo{% endif %}</button>
+        {% endif %}
+
+        {% if not is_new %}
+          <a class="btn secondary edit-footer-btn attachment-button" href="/order/{{ o.order_no }}/attachments?next={{ edit_view_url|urlencode }}">Adjuntos{% if attachment_count %} <span>{{ attachment_count }}</span>{% endif %}</a>
+        {% endif %}
+
+        {% if not is_new and pdf_filename %}
+          <a class="btn secondary edit-footer-btn" href="/pdfs/{{ pdf_filename }}" target="_blank" rel="noopener noreferrer">
+            {{ document_label or 'PDF' }}
+          </a>
+        {% endif %}
+
+        <button type="submit" class="btn primary edit-footer-save">{% if is_new %}Crear pedido{% else %}Guardar cambios{% endif %}</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% if not is_new %}
+<div class="card packages-card" style="margin-top:14px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px;">
+    <div>
+      <h2 class="section-title" style="margin:0;">Bultos</h2>
+    </div>
+  </div>
+
+  <div class="tablewrap" style="margin-top:12px;">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Cant.</th>
+          <th>Largo (cm)</th>
+          <th>Ancho (cm)</th>
+          <th>Alto (cm)</th>
+          <th>Tipo</th>
+          <th>Info</th>
+          <th>Peso (kg)</th>
+          <th>Pallet</th>
+          <th aria-label="Opciones"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in packages %}
+        <tr>
+          <td class="mono">{{ p.qty }}</td>
+          <td class="mono">{{ p.length_cm if p.length_cm is not none else '-' }}</td>
+          <td class="mono">{{ p.width_cm if p.width_cm is not none else '-' }}</td>
+          <td class="mono">{{ p.height_cm if p.height_cm is not none else '-' }}</td>
+          <td class="mono">{{ p.package_type or '-' }}</td>
+          <td>{{ p.package_info or '-' }}</td>
+          <td class="mono">
+            {% set _unit = estimate_package_weight_kg(p.length_cm, p.width_cm, p.height_cm, p.package_type) %}
+            {{ fmt_kg(_unit * p.qty if _unit is not none else none) }}
+          </td>
+          <td class="mono">{{ p.pallet or '-' }}</td>
+          <td class="orders-menu-cell">
+            <div class="orders-menu-wrap">
+              <button type="button" class="orders-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Acciones del bulto">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle>
+                </svg>
+              </button>
+              <div class="orders-action-menu" role="menu" hidden>
+                <div class="orders-action-menu-head">Acciones</div>
+                <button type="button" class="orders-action-item" role="menuitem" onclick="togglePkgEdit({{ p.id }})">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  <span>Editar</span>
+                </button>
+                <form method="post" action="/packages/{{ p.id }}/delete" class="shell-menu-form">
+                  <input type="hidden" name="order_no" value="{{ o.order_no }}">
+                  <input type="hidden" name="next" value="{{ '/order/' ~ o.order_no ~ '/edit' }}">
+                  <button type="submit" class="orders-action-item is-incident" role="menuitem" onclick="return confirm('¿Borrar este bulto?')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                    <span>Borrar</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </td>
+        </tr>
+
+        <tr id="pkg-edit-{{ p.id }}" style="display:none; background:#fafafa;">
+          <td colspan="9">
+            <form method="post" action="/packages/{{ p.id }}/edit" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+              <input type="hidden" name="order_no" value="{{ o.order_no }}">
+              <input type="hidden" name="next" value="{{ '/order/' ~ o.order_no ~ '/edit' }}">
+              <label style="min-width:110px;">
+                Cant.
+                <input type="number" name="qty" min="0" value="{{ p.qty }}">
+              </label>
+
+              <label style="min-width:120px;">
+                Largo
+                <input type="number" name="length_cm" min="0" value="{{ p.length_cm if p.length_cm is not none else '' }}">
+              </label>
+
+              <label style="min-width:120px;">
+                Ancho
+                <input type="number" name="width_cm" min="0" value="{{ p.width_cm if p.width_cm is not none else 25 }}">
+              </label>
+
+              <label style="min-width:120px;">
+                Alto
+                <input type="number" name="height_cm" min="0" value="{{ p.height_cm if p.height_cm is not none else 19 }}">
+              </label>
+
+              <label style="min-width:150px;">
+                Tipo
+                <select name="package_type">
+                  <option value="" {% if not p.package_type %}selected{% endif %}>-</option>
+                  <option value="Normal" {% if p.package_type=='Normal' %}selected{% endif %}>Normal</option>
+                  <option value="Tunel" {% if p.package_type=='Tunel' %}selected{% endif %}>Tunel</option>
+                  <option value="Cierre" {% if p.package_type=='Cierre' %}selected{% endif %}>Cierre</option>
+                  <option value="PVex" {% if p.package_type=='PVex' %}selected{% endif %}>PVex</option>
+                </select>
+              </label>
+
+              <label style="min-width:260px; flex:1;">
+                Info
+                <input type="text" name="package_info" value="{{ p.package_info or '' }}" placeholder="Ej: fragil / 2 bultos en 1">
+              </label>
+
+              <label style="min-width:150px;">
+                Pallet
+                <select name="pallet">
+                  <option value="" {% if not p.pallet %}selected{% endif %}>-</option>
+                  {% for opt in ['1','2','3','4','5','6','7','8','suelo','jaula'] %}
+                    <option value="{{ opt }}" {% if p.pallet==opt %}selected{% endif %}>{{ opt }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+
+              <div style="display:flex; gap:8px;">
+                <button class="primary" type="submit">Guardar</button>
+                <button class="secondary" type="button" onclick="togglePkgEdit({{ p.id }})">Cancelar</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+
+        {% else %}
+        <tr>
+          <td colspan="9" class="muted">Aun no hay bultos para este pedido.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <hr style="border:0; border-top:1px solid #e5e7eb; margin:14px 0;">
+
+  <h3 style="margin:0 0 10px 0;">Anadir bulto</h3>
+  <form method="post" action="/order/{{ o.order_no }}/package/add">
+    <input type="hidden" name="next" value="{{ '/order/' ~ o.order_no ~ '/edit' }}">
+    <div class="rowgrid">
+      <label>
+        Cantidad
+        <input type="number" name="qty" value="1" min="0">
+      </label>
+
+      <label>
+        Largo (cm)
+        <input id="pkg_len" type="number" name="length_cm" min="0" placeholder="100">
+      </label>
+
+      <label>
+        Ancho (cm)
+        <input id="pkg_w" type="number" name="width_cm" min="0" value="25" placeholder="25">
+      </label>
+
+      <label>
+        Alto (cm)
+        <input id="pkg_h" type="number" name="height_cm" min="0" value="19" placeholder="19">
+      </label>
+
+      <label>
+        Tipo de bulto
+        <select name="package_type">
+          <option value="Normal" selected>Normal</option>
+          <option value="Tunel">Tunel</option>
+          <option value="Cierre">Cierre</option>
+          <option value="PVex">PVex</option>
+        </select>
+      </label>
+
+      <label>
+        Info
+        <input type="text" name="package_info" placeholder="Ej: fragil / 2 bultos en 1">
+      </label>
+
+      <label>
+        Pallet
+        <select name="pallet">
+          <option value="">-</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="7">7</option>
+          <option value="8">8</option>
+          <option value="suelo">suelo</option>
+          <option value="jaula">jaula</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="actions" style="margin-top:12px;">
+      <button class="btn secondary edit-main-btn edit-main-btn-save" type="submit">Anadir</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<script>
+(function(){
+  window.togglePkgEdit = function(id){
+    const row = document.getElementById(`pkg-edit-${id}`);
+    if(!row) return;
+    row.style.display = (row.style.display === "none" || !row.style.display) ? "table-row" : "none";
+  };
+})();
+
+(function(){
+  const attachmentInput = document.getElementById("attachment_file");
+  if(!attachmentInput) return;
+
+  window.openAttachmentPicker = function(){
+    attachmentInput.click();
+  };
+
+  attachmentInput.addEventListener("change", function(){
+    if(this.files && this.files.length){
+      this.form.submit();
+    }
+  });
+})();
+
+(function(){
+  document.querySelectorAll(".ui-switch[data-switch-for]").forEach(btn => {
+    const input = document.getElementById(btn.dataset.switchFor);
+    if(!input) return;
+
+    function syncBtn(){
+      btn.setAttribute("aria-checked", input.checked ? "true" : "false");
+    }
+
+    function toggleSwitch(){
+      input.checked = !input.checked;
+      syncBtn();
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    btn.addEventListener("click", toggleSwitch);
+    btn.addEventListener("keydown", function(e){
+      if(e.key === " " || e.key === "Enter"){
+        e.preventDefault();
+        toggleSwitch();
+      }
+    });
+    input.addEventListener("change", syncBtn);
+    syncBtn();
+  });
+})();
+
+(function(){
+  const deliveredEl = document.getElementById("delivered");
+  const deliveryWrap = document.getElementById("delivery_date_wrap");
+  const deliveryDateEl = document.getElementById("delivery_date");
+  if(!deliveredEl || !deliveryWrap || !deliveryDateEl) return;
+
+  function syncDeliveryUi(){
+    const on = deliveredEl.checked;
+    deliveryWrap.style.display = on ? "flex" : "none";
+    deliveryDateEl.required = on;
+    if(!on){
+      deliveryDateEl.value = "";
+    } else if(!deliveryDateEl.value){
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const dd = String(today.getDate()).padStart(2, "0");
+      deliveryDateEl.value = `${yyyy}-${mm}-${dd}`;
+    }
+  }
+
+  deliveredEl.addEventListener("change", syncDeliveryUi);
+  syncDeliveryUi();
+})();
+
+(function(){
+  const hiddenEl = document.getElementById("postal_city");
+  const cpEl = document.getElementById("postal_code_ui");
+  const cityEl = document.getElementById("city_ui");
+  const formEl = document.getElementById("order-form");
+  if(!hiddenEl || !cpEl || !cityEl) return;
+
+  function splitPostalCity(raw){
+    const text = (raw || "").trim();
+    if(!text) return ["", ""];
+    const dashMatch = text.match(/^\s*([A-Za-z]{1,3}-?\d{2,5}|\d{4,5})\s*[-,]\s*(.+?)\s*$/);
+    if(dashMatch) return [dashMatch[1].trim(), dashMatch[2].trim()];
+    const spaceMatch = text.match(/^\s*([A-Za-z]{1,3}-?\d{2,5}|\d{4,5})\s+(.+?)\s*$/);
+    if(spaceMatch) return [spaceMatch[1].trim(), spaceMatch[2].trim()];
+    const parts = text.split(/\s*-\s*/);
+    if(parts.length >= 2) return [parts[0].trim(), parts.slice(1).join(" - ").trim()];
+    return ["", text];
+  }
+
+  window.syncUiFromPostalCity = function(){
+    const [cp, city] = splitPostalCity(hiddenEl.value);
+    cpEl.value = cp;
+    cityEl.value = city;
+  };
+
+  function syncPostalCityFromUi(){
+    const cp = (cpEl.value || "").trim();
+    const city = (cityEl.value || "").trim();
+    hiddenEl.value = cp && city ? `${cp} - ${city}` : (cp || city);
+  }
+
+  window.syncUiFromPostalCity();
+  cpEl.addEventListener("input", syncPostalCityFromUi);
+  cityEl.addEventListener("input", syncPostalCityFromUi);
+  if(formEl) formEl.addEventListener("submit", syncPostalCityFromUi);
+})();
+
+(function(){
+  const nameEl = document.getElementById("client_name");
+  const hintEl = document.getElementById("client_hint");
+  const codeEl = document.getElementById("client_code");
+  const phoneEl = document.getElementById("phone");
+  const addrEl = document.getElementById("address_line");
+  const pcEl = document.getElementById("postal_city");
+  if(!nameEl) return;
+
+  let t = null;
+  async function searchAndFill(q){
+    if(!q || q.length < 3) {
+      hintEl.style.display = "none";
+      return;
+    }
+    try{
+      const r = await fetch(`/api/clients/search?q=${encodeURIComponent(q)}`);
+      const arr = await r.json();
+      if(!Array.isArray(arr) || arr.length === 0){
+        hintEl.style.display = "none";
+        return;
+      }
+      const c = arr[0];
+
+      hintEl.textContent = `Detectado: ${c.name}${c.client_no ? " \u00b7 N\u00ba " + c.client_no : ""}`;
+      hintEl.style.display = "block";
+
+      if(codeEl && !codeEl.value) codeEl.value = c.client_code || "";
+      if(phoneEl && !phoneEl.value) phoneEl.value = c.phone || "";
+      if(addrEl && !addrEl.value) addrEl.value = c.address_line || (c.address_raw || "");
+      if(pcEl && !pcEl.value){
+        pcEl.value = c.postal_city || "";
+        if(window.syncUiFromPostalCity) window.syncUiFromPostalCity();
+      }
+    }catch(e){
+      hintEl.style.display = "none";
+    }
+  }
+
+  nameEl.addEventListener("input", function(){
+    clearTimeout(t);
+    t = setTimeout(()=>searchAndFill(nameEl.value.trim()), 250);
+  });
+})();
+</script>
+{% endblock %}

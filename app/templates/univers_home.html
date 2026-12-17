@@ -1,0 +1,21 @@
+{% extends "univers_base.html" %}
+{% block content %}
+<section class="univers-intro">
+  <div>
+    <h1>Rutas de esta semana</h1>
+    <p>{{ week_start }} – {{ week_end }}</p>
+  </div>
+</section>
+
+<div class="univers-route-grid">
+  {% for route in routes %}
+  <a class="univers-route-card" href="/univers/routes/{{ route.id }}">
+    <time>{{ route.day[8:10] }}/{{ route.day[5:7] }}</time>
+    <div><strong>Univers-{{ route.id }}</strong><span>{{ route.order_count }} pedidos Univers</span></div>
+    <span class="univers-route-open">Abrir</span>
+  </a>
+  {% else %}
+  <div class="univers-empty"><strong>No hay rutas Univers esta semana.</strong><span>La pantalla se actualizará automáticamente la próxima vez que entres.</span></div>
+  {% endfor %}
+</div>
+{% endblock %}

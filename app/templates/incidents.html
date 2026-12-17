@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="incident-page">
+  <div class="section-head incident-head">
+    <div>
+      <h1>Incidencias</h1>
+      <p class="muted page-subtitle">Problemas y observaciones relacionados con los pedidos.</p>
+    </div>
+  </div>
+
+  <form class="incident-form" method="post" action="/incidents">
+    <label>
+      N&uacute;mero de pedido <span class="muted">(opcional)</span>
+      <input id="incidentOrder" type="text" name="order_no" value="{{ selected_order.order_no if selected_order else '' }}" placeholder="Ej: 265537">
+    </label>
+    <label>
+      Cliente
+      <input id="incidentClient" type="text" name="client" value="{{ selected_order.client_name if selected_order else '' }}" required maxlength="250">
+    </label>
+    <label class="incident-concept">
+      Concepto
+      <input type="text" name="concept" required maxlength="250" placeholder="Resumen breve de la incidencia">
+    </label>
+    <label class="incident-body">
+      Cuerpo
+      <textarea name="body" required maxlength="2000" rows="4" placeholder="Describe el problema u observaci&oacute;n"></textarea>
+    </label>
+    <div class="incident-form-actions">
+      <button class="btn primary" type="submit">Registrar incidencia</button>
+    </div>
+  </form>
+
+  <div class="incident-list">
+    {% for item in incidents %}
+      <article class="incident-item">
+        <div class="incident-marker" aria-hidden="true">!</div>
+        <div class="incident-content">
+          <div class="incident-title-row">
+            <h2>{{ item.concept }}</h2>
+            <time class="muted">{{ item.created_at.strftime('%d/%m/%Y %H:%M') }}</time>
+          </div>
+          <div class="incident-meta">
+            <strong>{{ item.client }}</strong>
+            {% if item.order_no %}
+              <a href="/order/{{ item.order_no }}/edit">Pedido {{ item.order_no }}</a>
+            {% else %}
+              <span class="muted">Sin pedido asociado</span>
+            {% endif %}
+          </div>
+          <p>{{ item.body }}</p>
+          <div class="incident-actions">
+            <details>
+              <summary class="btn secondary btn-sm">Editar</summary>
+              <form class="incident-edit-form" method="post" action="/incidents/{{ item.id }}/edit">
+                <label>Pedido (opcional)<input name="order_no" value="{{ item.order_no or '' }}"></label>
+                <label>Cliente<input name="client" value="{{ item.client }}" required maxlength="250"></label>
+                <label>Concepto<input name="concept" value="{{ item.concept }}" required maxlength="250"></label>
+                <label>Cuerpo<textarea name="body" required maxlength="2000" rows="4">{{ item.body }}</textarea></label>
+                <button class="btn primary btn-sm" type="submit">Guardar cambios</button>
+              </form>
+            </details>
+            <form method="post" action="/incidents/{{ item.id }}/delete" onsubmit="return confirm('¿Borrar esta incidencia? Esta acción no se puede deshacer.')">
+              <button class="btn secondary btn-sm incident-delete" type="submit">Borrar</button>
+            </form>
+          </div>
+        </div>
+      </article>
+    {% else %}
+      <div class="incident-empty">No hay incidencias registradas.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

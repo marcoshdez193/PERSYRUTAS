@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="section-head stats-head"> 
+    <div>
+      <h1>Estad&iacute;sticas</h1>
+      <p class="muted" style="margin:6px 0 0 0;">Periodo operativo: se usa la fecha de salida si existe; si no, la fecha de creaci&oacute;n del pedido.</p>
+    </div>
+  </div>
+
+  <div class="toolbar-row stats-toolbar-row">
+    <form method="get" action="/statistics" class="inline-form stats-filter-form">
+      <input type="hidden" name="sort_by" value="{{ sort_by }}">
+      <input type="hidden" name="client_view" value="{{ client_view }}">
+      <input type="hidden" name="chart_metric" value="{{ chart_metric }}">
+      <select name="year" class="field-input stats-filter-select stats-filter-select-year">
+        {% for value in years %}
+          <option value="{{ value }}" {% if value == year %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+      <select name="month" class="field-input stats-filter-select stats-filter-select-month">
+        {% for opt in month_options %}
+          <option value="{{ opt.value }}" {% if opt.value == month %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn secondary" type="submit">Ver</button>
+      <a class="btn primary" href="/statistics">A&ntilde;o actual</a>
+    </form>
+  </div>
+
+  <div class="stats-kpi-grid">
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Periodo</div><div class="stats-kpi-value">{{ selected_month_label }} {{ year }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Rutas</div><div class="stats-kpi-value">{{ summary.routes }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Pedidos</div><div class="stats-kpi-value">{{ summary.orders }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Agencia</div><div class="stats-kpi-value">{{ summary.agency_orders }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Bultos</div><div class="stats-kpi-value">{{ summary.packages }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Importe HT</div><div class="stats-kpi-value">{{ summary.amount_total_show }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Portes</div><div class="stats-kpi-value">{{ summary.fee_total_show }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Clientes &uacute;nicos</div><div class="stats-kpi-value">{{ summary.clients_unique }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Pendientes</div><div class="stats-kpi-value">{{ summary.pending }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Programados</div><div class="stats-kpi-value">{{ summary.scheduled }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Entregados</div><div class="stats-kpi-value">{{ summary.delivered }}</div></div>
+    <div class="stats-kpi-card"><div class="stats-kpi-label">Media bultos/pedido</div><div class="stats-kpi-value">{{ summary.avg_packages_show }}</div></div>
+  </div>
+
+  <div class="section-head stats-subhead stats-month-head">
+    <div><h2>Resumen mensual</h2></div>
+    <form method="get" action="/statistics" class="inline-form stats-month-controls">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="sort_by" value="{{ sort_by }}">
+      <input type="hidden" name="client_view" value="{{ client_view }}">
+      <label class="muted stats-client-label" for="stats_chart_metric">Gr&aacute;fico</label>
+      <select id="stats_chart_metric" name="chart_metric" class="field-input stats-client-select">
+        {% for opt in chart_metric_options %}
+          <option value="{{ opt.value }}" {% if opt.value == chart_metric %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn secondary" type="submit">Ver</button>
+    </form>
+  </div>
+
+  <div class="tablewrap">
+    <table class="table stats-table stats-month-table">
+      <thead>
+        <tr>
+          <th>Mes</th><th>Rutas</th><th>Pedidos</th><th>Agencia</th><th>Bultos</th><th>Clientes</th><th>Importe HT</th><th>Portes</th><th>Gr&aacute;fico</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in monthly_rows %}
+          <tr{% if row.is_selected %} class="stats-row-selected"{% endif %}>
+            <td><strong>{{ row.label }}</strong></td>
+            <td class="center">{{ row.routes }}</td>
+            <td class="center">{{ row.orders }}</td>
+            <td class="center">{{ row.agency_orders }}</td>
+            <td class="center">{{ row.packages }}</td>
+            <td class="center">{{ row.clients_unique }}</td>
+            <td class="center">{{ row.amount_total_show }}</td>
+            <td class="center">{{ row.fee_total_show }}</td>
+            <td class="stats-month-chart-cell"><div class="stats-month-bar-track" title="{{ row.chart_value_show }}"><div class="stats-month-bar-fill" style="width: {{ row.chart_width_pct }}%;"></div></div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section-head stats-subhead stats-client-head">
+    <div><h2>Clientes del periodo</h2></div>
+    <form method="get" action="/statistics" class="inline-form stats-client-controls">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="chart_metric" value="{{ chart_metric }}">
+      <label class="muted stats-client-label" for="stats_sort_by">Ver por</label>
+      <select id="stats_sort_by" name="sort_by" class="field-input stats-client-select">
+        {% for opt in sort_options %}
+          <option value="{{ opt.value }}" {% if opt.value == sort_by %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn {% if client_view == 'all' %}primary{% else %}secondary{% endif %}" type="submit" name="client_view" value="all">Todos</button>
+      <button class="btn {% if client_view == 'top10' %}primary{% else %}secondary{% endif %}" type="submit" name="client_view" value="top10">Top 10</button>
+    </form>
+  </div>
+
+  <div class="tablewrap">
+    <table class="table stats-table stats-client-table{% if client_view == 'top10' %} stats-client-table-top10{% endif %}">
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Pedidos</th>
+          <th>Bultos</th>
+          <th>Media ped./mes</th>
+          <th>Importe HT</th>
+          <th>Gr&aacute;fico</th>
+          <th>&Uacute;ltimo mov.</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in client_rows %}
+          <tr>
+            <td>{{ row.client_name }}</td>
+            <td class="center">{{ row.orders }}</td>
+            <td class="center">{{ row.packages }}</td>
+            <td class="center">{{ row.avg_orders_per_month_show }}</td>
+            <td class="center">{{ row.amount_total_show }}</td>
+            <td class="stats-client-chart-cell"><div class="stats-client-bar-track" title="{{ row.chart_value_show }}"><div class="stats-client-bar-fill" style="width: {{ row.chart_width_pct }}%;"></div></div></td>
+            <td class="center">{{ row.last_activity }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="muted">No hay actividad de clientes con los filtros actuales.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

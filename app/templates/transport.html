@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="section-head transport-heading">
+    <div>
+      <h1>Transporte</h1>
+      <p class="muted">Listado de rutas con importe, coste, agencia y porcentaje de transporte.</p>
+    </div>
+  </div>
+
+  <form id="transportForm" method="get" action="/transport" class="transport-form">
+    <div class="transport-kpis print-hide">
+      <div class="transport-kpi"><span>Rutas</span><strong>{{ summary.routes }}</strong></div>
+      <div class="transport-kpi"><span>Importe</span><strong>{{ summary.amount_show }}</strong></div>
+      <div class="transport-kpi"><span>Coste</span><strong>{{ summary.cost_show }}</strong></div>
+      <div class="transport-kpi transport-kpi-percent {% if summary.percentage_value is not none %}{% if summary.percentage_value <= percent_good_max %}is-good{% elif summary.percentage_value <= percent_warning_max %}is-warning{% else %}is-danger{% endif %}{% endif %}"><span>Porcentaje</span><strong>{{ summary.percentage_show or '-' }}</strong></div>
+    </div>
+
+    <div class="transport-filter-card print-hide">
+      <div class="transport-filter-grid">
+      <label class="transport-filter-field">
+        Desde
+        <input class="field-input js-transport-filter js-transport-date" type="date" name="date_from" value="{{ date_from }}">
+      </label>
+      <label class="transport-filter-field">
+        Hasta
+        <input class="field-input js-transport-filter js-transport-date" type="date" name="date_to" value="{{ date_to }}">
+      </label>
+      <label class="transport-filter-field">Chofer
+        <select class="field-input js-transport-filter" name="driver">
+          <option value="">Todos</option>
+          {% for item in filter_options.drivers %}<option value="{{ item }}" {% if driver == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="transport-filter-field">Agencia
+        <select class="field-input js-transport-filter" name="agency">
+          <option value="">Todas</option>
+          {% for item in filter_options.agencies %}<option value="{{ item }}" {% if agency == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="transport-filter-field transport-filter-route">Ruta
+        <select class="field-input js-transport-filter" name="route">
+          <option value="">Todas</option>
+          {% for item in filter_options.routes %}<option value="{{ item }}" {% if route_filter == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="transport-filter-field">Tipo
+        <select class="field-input js-transport-filter" name="route_type">
+          <option value="">Todas</option>
+          <option value="own" {% if route_type == 'own' %}selected{% endif %}>Propias</option>
+          <option value="contracted" {% if route_type == 'contracted' %}selected{% endif %}>Contratadas</option>
+        </select>
+      </label>
+      <fieldset class="transport-filter-checks">
+        <legend>Contenido</legend>
+        <label class="transport-check"><input class="js-transport-filter" type="checkbox" name="with_amount" value="1" {% if with_amount %}checked{% endif %}>Con importe</label>
+        <label class="transport-check"><input class="js-transport-filter" type="checkbox" name="with_cost" value="1" {% if with_cost %}checked{% endif %}>Con coste</label>
+      </fieldset>
+      </div>
+    </div>
+
+    {% if date_from or date_to or driver or agency or route_filter or route_type or with_amount or with_cost %}
+      <div class="transport-filter-chips print-hide" aria-label="Filtros activos">
+        {% if date_from %}<button type="button" class="transport-filter-chip" data-clear-filter="date_from">Desde: {{ date_from }} <span>&times;</span></button>{% endif %}
+        {% if date_to %}<button type="button" class="transport-filter-chip" data-clear-filter="date_to">Hasta: {{ date_to }} <span>&times;</span></button>{% endif %}
+        {% if driver %}<button type="button" class="transport-filter-chip" data-clear-filter="driver">Chofer: {{ driver }} <span>&times;</span></button>{% endif %}
+        {% if agency %}<button type="button" class="transport-filter-chip" data-clear-filter="agency">Agencia: {{ agency }} <span>&times;</span></button>{% endif %}
+        {% if route_filter %}<button type="button" class="transport-filter-chip" data-clear-filter="route">Ruta: {{ route_filter }} <span>&times;</span></button>{% endif %}
+        {% if route_type %}<button type="button" class="transport-filter-chip" data-clear-filter="route_type">Tipo: {{ 'Contratadas' if route_type == 'contracted' else 'Propias' }} <span>&times;</span></button>{% endif %}
+        {% if with_amount %}<button type="button" class="transport-filter-chip" data-clear-filter="with_amount">Con importe <span>&times;</span></button>{% endif %}
+        {% if with_cost %}<button type="button" class="transport-filter-chip" data-clear-filter="with_cost">Con coste <span>&times;</span></button>{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="transport-actions print-hide">
+      <a class="transport-clear" href="/transport">Borrar filtros</a>
+      <button class="btn secondary" type="submit" formaction="/transport/print" formtarget="_blank" onclick="return transportValidatePrintSelection();">Imprimir</button>
+      <button class="btn" type="submit">Aplicar</button>
+    </div>
+
+    <div class="tablewrap">
+      <table class="table stats-table transport-table">
+        <thead>
+          <tr>
+            <th class="transport-col-check"></th>
+            <th>Fecha</th>
+            <th>Ruta</th>
+            <th>KMS</th>
+            <th>Importe</th>
+            <th>Coste</th>
+            <th>Agencia</th>
+            <th>Chofer</th>
+            <th>Porcentaje</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="transport-col-check center">
+                <input type="checkbox" name="selected_route_id" value="{{ row.route_id }}" {% if row.route_id in selected_route_ids %}checked{% endif %}>
+              </td>
+              <td class="mono">{{ row.date or '-' }}</td>
+              <td>{{ row.route_name or '-' }}</td>
+              <td class="mono">{{ row.kms_show or '-' }}</td>
+              <td class="mono">{{ row.amount_show or '-' }}</td>
+              <td class="mono">{{ row.cost_show or '-' }}</td>
+              <td>{{ row.agency or '-' }}</td>
+              <td>{{ row.driver or '-' }}</td>
+              <td class="mono">{{ row.percentage_show or '-' }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="9">No hay rutas que cumplan el filtro.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+
+  <script>
+    (function () {
+      const form = document.getElementById('transportForm');
+      if (!form) return;
+      let timer;
+      form.querySelectorAll('.js-transport-filter').forEach(control => {
+        control.addEventListener('change', function () {
+          clearTimeout(timer);
+          timer = setTimeout(() => form.requestSubmit(), control.classList.contains('js-transport-date') ? 300 : 0);
+        });
+      });
+      form.querySelectorAll('[data-clear-filter]').forEach(chip => {
+        chip.addEventListener('click', function () {
+          const control = form.elements.namedItem(chip.dataset.clearFilter);
+          if (!control) return;
+          if (control.type === 'checkbox') control.checked = false;
+          else control.value = '';
+          form.requestSubmit();
+        });
+      });
+    })();
+
+    function transportValidatePrintSelection() {
+      const checked = document.querySelectorAll('input[name="selected_route_id"]:checked');
+      if (!checked.length) {
+        alert('Selecciona al menos una ruta para imprimir.');
+        return false;
+      }
+      return true;
+    }
+  </script>
+{% endblock %}

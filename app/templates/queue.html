@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="queue-header-bar">
+    <div class="queue-header-title-wrap">
+      <h1 class="queue-header-title">Pedidos pendientes</h1>
+      <p class="muted queue-header-sub">
+        {% if queue_view == 'prices' %}
+          A&ntilde;ade r&aacute;pidamente el importe de los pedidos que todav&iacute;a no tienen precio.
+        {% else %}
+          Pedidos importados que todav&iacute;a no tienen ruta ni fecha asignada.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="queue-header-controls">
+      <div class="queue-filter-chips" role="group" aria-label="Filtros de pendientes">
+        {% if queue_view == 'dates' %}
+          <button type="button" class="queue-chip is-active" data-queue-chip="all" aria-pressed="true">
+            <span>Todos</span>
+            <span class="queue-chip-count">{{ orders|length }}</span>
+          </button>
+          <button type="button" class="queue-chip" data-queue-chip="dates" aria-pressed="false">
+            <span>Fecha pendiente</span>
+          </button>
+        {% else %}
+          <a class="queue-chip" href="/queue">Todos</a>
+          <a class="queue-chip" href="/queue">Fecha pendiente</a>
+        {% endif %}
+        {% if request.state.user and request.state.user['sensitive_data'] %}
+          <a class="queue-chip {% if queue_view == 'prices' %}is-active{% endif %}" href="/queue?view=prices" {% if queue_view == 'prices' %}aria-current="page"{% endif %}>
+            <span>Precio pendiente</span>
+            {% if queue_view == 'prices' %}<span class="queue-chip-count">{{ orders|length }}</span>{% endif %}
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="queue-search-box">
+        <svg class="queue-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="queueFilterInput"
+          class="field-input queue-search-input"
+          type="search"
+          placeholder="Buscar pedido, ref. o cliente"
+          aria-label="Filtrar pedidos pendientes por número, referencia o cliente"
+        >
+      </div>
+    </div>
+  </div>
+
+  {% if queue_view == 'dates' %}
+    <form id="queueBulkForm" method="post" action="/queue/assign-date-bulk" class="queue-bulk-bar is-hidden">
+      <div id="queueBulkSelections"></div>
+      <div class="queue-bulk-left">
+        <strong class="queue-bulk-count"><span id="queueSelectedCount">0</span> seleccionados</strong>
+        <input id="queueBulkShipDate" class="field-input queue-bulk-date" type="date" name="ship_date" aria-label="Fecha de ruta para pedidos seleccionados" required>
+        <button id="queueQuickTomorrow" class="btn secondary queue-quick-btn" type="button">Ma&ntilde;ana</button>
+        <button id="queueQuickMonday" class="btn secondary queue-quick-btn" type="button">Lun</button>
+      </div>
+      <div class="queue-bulk-right">
+        <button id="queueClearSelection" class="queue-clear-btn" type="button">Quitar selecci&oacute;n</button>
+        <button id="queueBulkSubmit" class="btn primary queue-bulk-submit" type="submit" disabled>Asignar fecha a 0 pedidos</button>
+      </div>
+    </form>
+  {% else %}
+    <form id="queuePriceForm" method="post" action="/transport/prices">
+      <div class="bulk-toolbar queue-price-toolbar">
+        <strong>{{ orders|length }} pendientes</strong>
+        <span class="muted">Completa uno o varios importes y gu&aacute;rdalos juntos.</span>
+        <button class="btn primary" type="submit">Guardar precios</button>
+      </div>
+  {% endif %}
+
+  <div class="tablewrap queue-table-wrap">
+    <table class="table queue-table {% if queue_view == 'prices' %}queue-table-prices{% else %}queue-table-dates{% endif %}">
+      <thead>
+        <tr>
+          {% if queue_view == 'dates' %}
+            <th style="width:44px" class="center"><input id="queueSelectAll" class="row-select" type="checkbox" aria-label="Seleccionar todos los pedidos visibles"></th>
+          {% endif %}
+          <th>Pedido</th>
+          <th>Referencia</th>
+          <th>Cliente</th>
+          {% if queue_view == 'dates' %}
+            <th>Doc.</th>
+            <th>Fecha</th>
+          {% else %}
+            <th>Fecha de ruta</th>
+            <th>Importe (HT)</th>
+          {% endif %}
+          <th aria-label="Opciones"></th>
+        </tr>
+      </thead>
+      <tbody id="queueTableBody">
+        {% for o in orders %}
+          <tr
+            class="queue-row"
+            data-search="{{ (o.order_no ~ ' ' ~ (o.reference or '') ~ ' ' ~ (o.client_name or '') ~ ' ' ~ (o.client_code or ''))|lower }}"
+            data-fechar="{{ '1' if o.needs_fechar else '0' }}"
+          >
+            {% if queue_view == 'dates' %}
+              <td class="center">
+                <input class="row-select js-queue-select" type="checkbox" value="{{ o.order_no }}" aria-label="Seleccionar pedido {{ o.order_no }}">
+              </td>
+            {% endif %}
+
+            <td class="mono queue-col-order">
+              <div class="queue-order-inline">
+                <span class="queue-order-no {{ 'order-number-incident' if o.incidents else '' }}">{{ o.order_no }}</span>
+                {% if o.needs_fechar %}
+                  <span class="status-badge status-fechar" title="Ya no aparece en Univers; asignar fecha manualmente">FECHAR</span>
+                {% endif %}
+              </div>
+            </td>
+
+            <td class="queue-col-ref">{{ o.reference or '—' }}</td>
+
+            <td class="queue-col-client">
+              <div class="queue-client-name">{{ o.client_name or '—' }}</div>
+              <div class="queue-client-code">C&oacute;digo {{ o.client_code or '—' }}</div>
+            </td>
+
+            {% if queue_view == 'dates' %}
+              <td class="queue-col-doc">
+                {% if o.source == 'pdf' and pdf_links.get(o.order_no) %}
+                  <a class="btn secondary queue-pdf-btn" href="/pdfs/{{ pdf_links.get(o.order_no) }}" target="_blank" rel="noopener noreferrer" aria-label="Abrir PDF del pedido {{ o.order_no }}">PDF</a>
+                {% else %}
+                  <span class="muted">{{ o.source or '—' }}</span>
+                {% endif %}
+              </td>
+
+              <td class="queue-col-assign">
+                <form method="post" action="/queue/assign-date" class="queue-row-assign-form">
+                  <input type="hidden" name="order_no" value="{{ o.order_no }}">
+                  <input class="field-input queue-row-date" type="date" name="ship_date" aria-label="Fecha de ruta para {{ o.order_no }}" required>
+                  <button class="btn secondary queue-row-assign-btn" type="submit">Asignar</button>
+                </form>
+              </td>
+            {% else %}
+              <td>{{ o.ship_date.strftime('%d/%m/%Y') if o.ship_date else 'Sin fecha' }}</td>
+              <td>
+                <input class="field-input transport-price-input" type="number" name="price_{{ o.order_no }}" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" aria-label="Importe del pedido {{ o.order_no }}">
+              </td>
+            {% endif %}
+
+            <td class="orders-menu-cell">
+              <div class="orders-menu-wrap">
+                <button type="button" class="orders-menu-trigger {{ 'has-incident' if o.incidents else '' }}" aria-haspopup="menu" aria-expanded="false" aria-label="Acciones del pedido {{ o.order_no }}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle>
+                  </svg>
+                </button>
+                <div class="orders-action-menu" role="menu" hidden>
+                  <div class="orders-action-menu-head">Acciones</div>
+                  <a class="orders-action-item" role="menuitem" href="/order/{{ o.order_no }}/edit{% if queue_view == 'prices' %}?next=/queue?view=prices{% endif %}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Editar</span>
+                  </a>
+                  <a class="orders-action-item {{ 'is-incident' if o.incidents else '' }}" role="menuitem" href="/incidents?order_no={{ o.order_no|urlencode }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>{{ 'Ver incidencia' if o.incidents else 'A&ntilde;adir incidencia' }}</span>
+                  </a>
+                </div>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ 7 if queue_view == 'dates' else 6 }}" class="muted">No hay pedidos pendientes.</td></tr>
+        {% endfor %}
+        <tr id="queueNoMatchesRow" style="display:none;">
+          <td colspan="{{ 7 if queue_view == 'dates' else 6 }}" class="muted">No hay pedidos que coincidan con el filtro.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% if queue_view == 'prices' %}</form>{% endif %}
+
+  <script>
+    (function () {
+      const tbody = document.getElementById("queueTableBody");
+      const searchInput = document.getElementById("queueFilterInput");
+      const chips = Array.from(document.querySelectorAll("[data-queue-chip]"));
+      const noMatchesRow = document.getElementById("queueNoMatchesRow");
+      const selectAll = document.getElementById("queueSelectAll");
+      const bulkBar = document.getElementById("queueBulkForm");
+      const countEl = document.getElementById("queueSelectedCount");
+      const submitBtn = document.getElementById("queueBulkSubmit");
+      const dateInput = document.getElementById("queueBulkShipDate");
+      const hiddenWrap = document.getElementById("queueBulkSelections");
+      const clearBtn = document.getElementById("queueClearSelection");
+      const tomorrowBtn = document.getElementById("queueQuickTomorrow");
+      const mondayBtn = document.getElementById("queueQuickMonday");
+
+      let activeChip = "all";
+
+      function toIsoDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      if (tomorrowBtn && dateInput) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrowBtn.addEventListener("click", function () {
+          dateInput.value = toIsoDate(tomorrow);
+          dateInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
+
+      if (mondayBtn && dateInput) {
+        const now = new Date();
+        const dayOfWeek = now.getDay();
+        const daysUntilMonday = ((8 - dayOfWeek) % 7) || 7;
+        const nextMonday = new Date(now);
+        nextMonday.setDate(now.getDate() + daysUntilMonday);
+        mondayBtn.textContent = `Lun ${nextMonday.getDate()}`;
+        mondayBtn.addEventListener("click", function () {
+          dateInput.value = toIsoDate(nextMonday);
+          dateInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
+
+      function visibleRows() {
+        if (!tbody) return [];
+        return Array.from(tbody.querySelectorAll("tr.queue-row")).filter(r => r.style.display !== "none");
+      }
+
+      function syncSelection() {
+        if (!tbody) return;
+        const allRows = Array.from(tbody.querySelectorAll("tr.queue-row"));
+        allRows.forEach(row => {
+          const cb = row.querySelector(".js-queue-select");
+          row.classList.toggle("is-selected", Boolean(cb && cb.checked));
+        });
+
+        if (!bulkBar || !countEl || !submitBtn || !dateInput || !hiddenWrap) return;
+
+        const checkedBoxes = Array.from(tbody.querySelectorAll(".js-queue-select:checked"));
+        const count = checkedBoxes.length;
+        hiddenWrap.innerHTML = checkedBoxes.map(el => `<input type="hidden" name="order_no" value="${el.value}">`).join("");
+        countEl.textContent = String(count);
+        bulkBar.classList.toggle("is-hidden", count === 0);
+        submitBtn.textContent = `Asignar fecha a ${count} ${count === 1 ? "pedido" : "pedidos"}`;
+        submitBtn.disabled = count === 0 || !dateInput.value;
+
+        if (selectAll) {
+          const visBoxes = visibleRows().map(r => r.querySelector(".js-queue-select")).filter(Boolean);
+          const visChecked = visBoxes.filter(cb => cb.checked).length;
+          selectAll.checked = visBoxes.length > 0 && visChecked === visBoxes.length;
+          selectAll.indeterminate = visChecked > 0 && visChecked < visBoxes.length;
+        }
+      }
+
+      function applyFilters() {
+        if (!tbody) return;
+        const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+        const rows = Array.from(tbody.querySelectorAll("tr.queue-row"));
+        let shown = 0;
+        rows.forEach(row => {
+          const text = row.dataset.search || "";
+          const matchSearch = !q || text.includes(q);
+          const matchChip = activeChip !== "fechar" || row.dataset.fechar === "1";
+          const visible = matchSearch && matchChip;
+          row.style.display = visible ? "" : "none";
+          if (visible) shown += 1;
+        });
+        if (noMatchesRow) {
+          noMatchesRow.style.display = rows.length > 0 && shown === 0 ? "" : "none";
+        }
+        syncSelection();
+      }
+
+      chips.forEach(chip => {
+        chip.addEventListener("click", function () {
+          activeChip = chip.dataset.queueChip || "all";
+          chips.forEach(c => {
+            const on = c === chip;
+            c.classList.toggle("is-active", on);
+            c.setAttribute("aria-pressed", String(on));
+          });
+          applyFilters();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener("input", applyFilters);
+      }
+
+      if (selectAll) {
+        selectAll.addEventListener("change", function () {
+          visibleRows().forEach(row => {
+            const cb = row.querySelector(".js-queue-select");
+            if (cb) cb.checked = selectAll.checked;
+          });
+          syncSelection();
+        });
+      }
+
+      if (tbody) {
+        tbody.addEventListener("change", function (event) {
+          if (event.target.matches(".js-queue-select")) syncSelection();
+        });
+      }
+
+      if (dateInput) {
+        dateInput.addEventListener("input", syncSelection);
+      }
+
+      if (clearBtn && tbody) {
+        clearBtn.addEventListener("click", function () {
+          tbody.querySelectorAll(".js-queue-select:checked").forEach(cb => { cb.checked = false; });
+          syncSelection();
+        });
+      }
+
+      syncSelection();
+    })();
+  </script>
+{% endblock %}

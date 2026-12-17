@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Univers · PERSY RUTAS</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/style.css?v=20261203-attachments">
+</head>
+<body class="univers-body">
+  <header class="univers-topbar">
+    <a class="brandmark" href="/univers" aria-label="PERSY RUTAS"><span class="sr-only">PERSY RUTAS</span></a>
+    <div class="univers-session">
+      <span>{{ request.state.user['display_name'] }}</span>
+      <form method="post" action="/logout"><button class="btn secondary" type="submit">Desconectarse</button></form>
+    </div>
+  </header>
+  <main class="univers-shell">
+    {% set notice_message = request.query_params.get('notice') %}
+    {% if notice_message %}<div class="flash flash-{{ request.query_params.get('notice_type') or 'success' }}">{{ notice_message }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
