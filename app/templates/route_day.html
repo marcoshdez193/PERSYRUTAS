@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <div class="route-header-bar">
+  {% set is_embed = request.query_params.get('embed') == '1' %}
+  <div class="route-header-bar v5-route-header">
     <div class="route-header-info">
-      <h1 class="route-header-title">Ruta del d&iacute;a{% if route_label and route_label != "Ver ruta del dia" %} &middot; {{ route_label }}{% endif %}</h1>
       <div class="route-header-meta">
         <span>{{ date[8:10] ~ '/' ~ date[5:7] ~ '/' ~ date[0:4] if date|length == 10 else date }}</span>
         <span class="route-meta-dot" aria-hidden="true">&middot;</span>
@@ -22,6 +22,10 @@
     </div>
 
     <div class="route-header-links">
+      {% if is_embed %}
+        <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}?month={{ month }}" target="_top">Pantalla completa</a>
+        <button class="btn secondary route-head-btn" type="button" onclick="window.parent.postMessage('closeRoutePanel', '*')">Cerrar &#10005;</button>
+      {% endif %}
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/taller" target="_blank" rel="noopener noreferrer">Taller</a>
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/carga" target="_blank" rel="noopener noreferrer">Carga</a>
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/seguimiento" target="_blank" rel="noopener noreferrer">Seguimiento</a>
@@ -35,45 +39,40 @@
     <div class="holiday-route-alert">Atenci&oacute;n: este d&iacute;a est&aacute; marcado como festivo para clientes.</div>
   {% endif %}
 
-  <form id="routeForm" method="post" action="/routes/{{ route_id }}/order-async?month={{ month }}">
-    <div class="route-meta-card">
-      <div class="route-meta-field route-meta-name">
+  <form id="routeForm" method="post" action="/routes/{{ route_id }}/order-async?month={{ month }}{% if is_embed %}&embed=1{% endif %}">
+    <div class="route-meta-card v5-route-meta-card">
+      <div class="route-meta-field v5-meta-name">
         <label class="route-meta-label" for="route_name_input">Nombre de la ruta</label>
         <input id="route_name_input" type="text" name="route_name" value="{{ route_name or '' }}" maxlength="60" class="field-input route-meta-input" placeholder="Francia, Levante, Portugal...">
       </div>
 
-      <div class="route-meta-field">
+      <div class="route-meta-field v5-meta-agency">
         <label class="route-meta-label" for="route_agency_input">Agencia</label>
         <input id="route_agency_input" type="text" name="route_agency" value="{{ route_agency or '' }}" maxlength="80" class="field-input route-meta-input">
       </div>
 
-      <div class="route-meta-field">
-        <label class="route-meta-label" for="route_driver_input">Ch&oacute;fer</label>
-        <input id="route_driver_input" type="text" name="route_driver" value="{{ route_driver or '' }}" maxlength="80" class="field-input route-meta-input">
-      </div>
-
       {% if request.state.user and request.state.user['sensitive_data'] %}
-      <div class="route-meta-field">
+      <div class="route-meta-field v5-meta-cost">
         <label class="route-meta-label" for="route_cost_input">Coste (&euro;)</label>
         <input id="route_cost_input" type="number" name="route_cost" value="{{ route_cost }}" min="0" step="1" class="field-input route-meta-input is-num" placeholder="0">
       </div>
       {% endif %}
 
-      <div class="route-meta-field">
-        <label class="route-meta-label" for="return_to_base_km_input">Distancia desde Persycom</label>
+      <div class="route-meta-field v5-meta-dist">
+        <label class="route-meta-label" for="return_to_base_km_input">Distancia a Persycom</label>
         <div class="route-meta-km-wrap">
           <input id="return_to_base_km_input" type="number" name="return_to_base_km" value="{{ return_to_base_km }}" min="0" step="1" class="field-input route-meta-input is-num" placeholder="0">
           <span class="route-meta-unit">km</span>
         </div>
       </div>
 
-      <div class="route-meta-field route-meta-total-col">
+      <div class="route-meta-field v5-meta-total">
         <span class="route-meta-label">Km totales</span>
-        <div class="route-meta-readonly">{{ (total_route_kms ~ ' km') if total_route_kms else '—' }}</div>
+        <div class="route-meta-readonly v5-total-km-bold">{{ (total_route_kms ~ ' km') if total_route_kms else '—' }}</div>
       </div>
     </div>
 
-    <div class="route-actions-bar">
+    <div class="route-actions-bar v5-route-actions-bar">
       <div class="route-actions-left">
         <noscript><span class="muted">Necesitas JavaScript para drag and drop.</span></noscript>
         <button class="btn primary route-action-btn" type="submit">Guardar orden</button>
@@ -86,39 +85,27 @@
               <li>
                 <strong>Bot&oacute;n superior &laquo;Hora autom&aacute;tica&raquo;:</strong>
                 <ul>
-                  <li><strong>Desactivado (por defecto):</strong> No calcula ni modifica ninguna hora autom&aacute;ticamente. Puedes escribir cualquier hora a mano en cualquier pedido sin que cambie el resto.</li>
-                  <li><strong>Activado (<code>Hora autom&aacute;tica &#10003;</code>):</strong> Activa la f&oacute;rmula autom&aacute;tica al instante (y cada vez que cambies un <code>Tiempo</code>, una <code>Hora</code> o reordenes filas con drag &amp; drop).</li>
+                  <li><strong>Desactivado:</strong> No calcula ni modifica ninguna hora autom&aacute;ticamente.</li>
+                  <li><strong>Activado (<code>Hora autom&aacute;tica &#10003;</code>):</strong> Se mantiene activo incluso tras guardar orden y recalcula las paradas en <code>Auto</code> al cambiar <code>Tiempo</code> o reordenar.</li>
                 </ul>
               </li>
               <li>
-                <strong>F&oacute;rmula usando el <code>Tiempo</code> de la l&iacute;nea de debajo:</strong>
+                <strong>F&oacute;rmula por parada:</strong>
                 <ul>
-                  <li>La <strong>primera fila</strong> marca la hora de salida inicial (ej. <code>09:00</code>).</li>
-                  <li>Cada parada siguiente suma el campo <strong>Tiempo</strong> de <strong>su propia fila</strong> (la l&iacute;nea de debajo respecto a la parada anterior):
-                    <ul>
-                      <li><em>Ejemplo:</em>
-                        <ul>
-                          <li>Parada 1 (<code>09:00</code>)</li>
-                          <li>Parada 2 con <code>Tiempo = 01:30</code> &rarr; calcula <code>10:30</code> (<code>09:00 + 01:30</code>).</li>
-                          <li>Si Parada 2 tiene varios pedidos del mismo destino, todos reciben <code>10:30</code>.</li>
-                          <li>Parada 3 con <code>Tiempo = 00:45</code> &rarr; calcula <code>11:15</code> (<code>10:30 + 00:45</code>).</li>
-                        </ul>
-                      </li>
-                    </ul>
-                  </li>
+                  <li>La <strong>Parada 1</strong> marca la hora de salida inicial (ej. <code>09:00</code>).</li>
+                  <li>Cada parada siguiente en <code>Auto</code> suma su campo <strong>Tiempo</strong> a la hora de la parada anterior y aplica esa hora a todos los pedidos de la parada.</li>
                 </ul>
               </li>
               <li>
-                <strong>Bot&oacute;n <code>Auto</code> / <code>Manual</code> en cada fila (al lado de D&iacute;a y hora):</strong>
+                <strong>Bot&oacute;n <code>Auto</code> / <code>Manual</code> en cada parada:</strong>
                 <ul>
-                  <li>En <code>Auto</code> (azul): esa fila sigue la f&oacute;rmula cuando &laquo;Hora autom&aacute;tica&raquo; est&aacute; activada.</li>
-                  <li>Si haces clic y lo pasas a <code>Manual</code>: esa fila <strong>queda bloqueada contra cambios autom&aacute;ticos</strong>; la f&oacute;rmula no sobrescribir&aacute; la hora que escribas ah&iacute;, y las filas siguientes que sigan en <code>Auto</code> tomar&aacute;n esa hora manual como nuevo punto de partida para seguir sumando.</li>
+                  <li>En <code>Auto</code>: la parada sigue la f&oacute;rmula autom&aacute;tica.</li>
+                  <li>En <code>Manual</code> (o al escribir una hora a mano en una parada &gt; 1): queda protegida y sirve de nuevo punto de partida para las siguientes paradas en <code>Auto</code>.</li>
                 </ul>
               </li>
             </ol>
           </div>
         </div>
-        <a class="btn secondary route-action-btn" href="/routes/{{ route_id }}/destinos" target="_blank" rel="noopener noreferrer">Destinos</a>
         <a class="btn secondary route-action-btn" href="/routes/{{ route_id }}/maps" target="_blank" rel="noopener noreferrer">Abrir en Maps</a>
       </div>
 
@@ -126,11 +113,10 @@
         <div class="route-move-group">
           <label class="route-move-label" for="target_day_input">Mover a</label>
           <input id="target_day_input" type="date" name="target_day" class="field-input route-action-date">
-          <button class="btn secondary route-action-btn" type="submit" formaction="/routes/{{ route_id }}/move-route?month={{ month }}" formmethod="post">Mover ruta</button>
+          <button class="btn secondary route-action-btn" type="submit" formaction="/routes/{{ route_id }}/move-route?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post">Mover ruta</button>
         </div>
-        <button class="btn secondary route-action-btn" type="submit" formaction="/routes/{{ route_id }}/create-next?month={{ month }}" formmethod="post">+ Nueva ruta</button>
         {% if can_delete_route %}
-          <button class="btn secondary route-action-btn" type="submit" formaction="/routes/{{ route_id }}/delete?month={{ month }}" formmethod="post" onclick="return confirm('¿Borrar esta ruta vacía?');">Borrar ruta</button>
+          <button class="btn secondary route-action-btn" type="submit" formaction="/routes/{{ route_id }}/delete?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post" onclick="return confirm('¿Borrar esta ruta vacía?');">Borrar ruta</button>
         {% endif %}
       </div>
     </div>
@@ -141,13 +127,13 @@
         Fecha entrega
         <input id="routeBulkDeliveryDate" type="date" name="delivery_date" value="{{ date }}">
       </label>
-      <button id="routeBulkDeliverButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/deliver-bulk?month={{ month }}" formmethod="post" disabled>Marcar entregados</button>
-      <button id="routeBulkUndeliverButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/undeliver-bulk?month={{ month }}" formmethod="post" disabled>Quitar entrega</button>
+      <button id="routeBulkDeliverButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/deliver-bulk?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post" disabled>Marcar entregados</button>
+      <button id="routeBulkUndeliverButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/undeliver-bulk?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post" disabled>Quitar entrega</button>
       <label class="bulk-inline">
         Mover a fecha
         <input id="routeBulkMoveDate" type="date" name="move_day">
       </label>
-      <button id="routeBulkMoveButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/move-selected?month={{ month }}" formmethod="post" disabled>Mover seleccionados</button>
+      <button id="routeBulkMoveButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/move-bulk?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post" disabled>Mover seleccionados</button>
       {% if other_routes %}
         <label class="bulk-inline">
           Mover a ruta
@@ -158,16 +144,16 @@
             {% endfor %}
           </select>
         </label>
-        <button id="routeBulkMoveRouteButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/move-selected-route?month={{ month }}" formmethod="post" disabled>Mover a ruta</button>
+        <button id="routeBulkMoveRouteButton" class="btn secondary" type="submit" formaction="/routes/{{ route_id }}/move-selected-route?month={{ month }}{% if is_embed %}&embed=1{% endif %}" formmethod="post" disabled>Mover a ruta</button>
       {% endif %}
     </div>
 
     <div class="tablewrap route-table-wrap">
-      <table class="table route-day-table route-grouped-table">
+      <table class="table route-day-table route-grouped-table v5-route-table">
         <thead>
           <tr>
-            <th style="width:36px;" aria-label="Ordenar"></th>
-            <th style="width:40px;" class="center"><input id="routeSelectAll" class="row-select" type="checkbox" aria-label="Seleccionar todos"></th>
+            <th style="width:28px;" aria-label="Ordenar"></th>
+            <th style="width:32px;" class="center"><input id="routeSelectAll" class="row-select" type="checkbox" aria-label="Seleccionar todos"></th>
             <th class="route-col-pedido">Pedido</th>
             <th class="route-col-ref">Referencia</th>
             <th class="route-col-client">Cliente</th>
@@ -175,9 +161,6 @@
             <th class="route-col-packages right">Bultos</th>
             <th class="center route-col-alb">Alb.</th>
             <th class="center route-col-contacted" title="Contactado con el sitio de entrega">Cont.</th>
-            <th class="route-col-km">Km</th>
-            <th class="route-col-time">Tiempo</th>
-            <th class="route-col-visit-time">D&iacute;a y hora</th>
             <th class="center route-col-actions" aria-label="Editar"></th>
           </tr>
         </thead>
@@ -186,6 +169,10 @@
           {% for o in orders %}
           {% set order_warn_list = warning_details_by_order.get(o.order_no, []) %}
           {% set order_warn_tip = order_warn_list|join(', ') %}
+            {% set row_km = current_route_kms.get(o.order_no) %}
+            {% set row_seg = current_route_segment_times.get(o.order_no) %}
+            {% set row_day = current_route_days.get(o.order_no) %}
+            {% set row_time = current_route_times.get(o.order_no) %}
           <tr
             class="route-row"
             draggable="true"
@@ -196,10 +183,18 @@
             data-bultos="{{ o.bultos or 0 }}"
             data-warn-count="{{ order_warn_list|length }}"
             data-warn-tip="{{ order_warn_tip }}"
+            data-km="{{ row_km if row_km is not none else '' }}"
+            data-seg-time="{{ row_seg if row_seg is not none else '' }}"
+            data-day="{{ row_day if row_day is not none else '' }}"
+            data-time="{{ row_time if row_time is not none else '' }}"
           >
             <td class="center route-drag-cell" title="Arrastrar para ordenar">
               <span class="drag-handle" aria-hidden="true">&#8942;&#8942;</span>
               <input type="hidden" name="pos_{{ o.order_no }}" class="js-pos-input" value="{{ current_positions.get(o.order_no, loop.index) }}">
+              <input type="hidden" name="route_km_{{ o.order_no }}" class="js-hidden-km" value="{{ row_km if row_km is not none else '' }}">
+              <input type="hidden" name="route_segment_time_{{ o.order_no }}" class="js-hidden-seg-time" value="{{ row_seg if row_seg is not none else '' }}">
+              <input type="hidden" name="route_day_{{ o.order_no }}" class="js-hidden-day" value="{{ row_day if row_day is not none else '' }}">
+              <input type="hidden" name="route_time_{{ o.order_no }}" class="js-hidden-time" value="{{ row_time if row_time is not none else '' }}">
             </td>
 
             <td class="center">
@@ -211,7 +206,7 @@
                 <span class="route-order-no {{ 'order-number-incident' if o.incidents else '' }}">{{ o.order_no }}</span>
                 <span class="status-badge status-{{ o.status_code }}">{{ o.status_label }}</span>
                 {% if o.info_text %}
-                  <span class="route-flag route-flag-info" title="{{ o.info_text }}">Info</span>
+                  <span class="route-flag route-flag-info-alert" title="Info transportista: {{ o.info_text }}">&#9888; Info</span>
                 {% endif %}
                 {% if o.client_info_text %}
                   <span class="route-flag route-flag-client" title="{{ o.client_info_text }}">+Info</span>
@@ -231,8 +226,10 @@
             <td class="route-col-ref">{{ o.reference or "—" }}</td>
 
             <td class="route-col-client">
-              <div class="route-client-name">{{ o.client_name or "-" }}</div>
-              <div class="route-subline">{{ o.client_code or "-" }}</div>
+              <div class="route-client-inline">
+                <span class="route-client-name">{{ o.client_name or "-" }}</span>
+                {% if o.client_code %}<span class="route-client-code">{{ o.client_code }}</span>{% endif %}
+              </div>
             </td>
 
             <td class="route-col-address">
@@ -250,29 +247,6 @@
               <input type="checkbox" class="row-select" name="contacted_{{ o.order_no }}" value="1" {% if current_contacted.get(o.order_no) %}checked{% endif %} aria-label="Contactado con entrega {{ o.order_no }}" title="Contactado con el sitio de entrega">
             </td>
 
-            <td class="route-col-km">
-              <input type="number" name="route_km_{{ o.order_no }}" value="{{ current_route_kms.get(o.order_no, '') }}" class="route-inline-num" min="0" step="1" placeholder="km" aria-label="Kilómetros {{ o.order_no }}">
-            </td>
-
-            <td class="route-col-time">
-              <input type="time" name="route_segment_time_{{ o.order_no }}" value="{{ current_route_segment_times.get(o.order_no, '') }}" class="route-inline-time" step="60" aria-label="Tiempo {{ o.order_no }}">
-            </td>
-
-            <td class="route-col-visit-time">
-              <div class="route-visit-time-wrap">
-                <div class="route-day-time-combo">
-                  <select name="route_day_{{ o.order_no }}" class="route-inline-select" aria-label="Día {{ o.order_no }}">
-                    <option value="">D&iacute;a</option>
-                    {% for opt in ['L', 'M', 'X', 'J', 'V'] %}
-                      <option value="{{ opt }}" {% if current_route_days.get(o.order_no) == opt %}selected{% endif %}>{{ opt }}</option>
-                    {% endfor %}
-                  </select>
-                  <input type="time" name="route_time_{{ o.order_no }}" value="{{ current_route_times.get(o.order_no, '') }}" class="route-inline-time" step="60" aria-label="Hora {{ o.order_no }}">
-                </div>
-                <button type="button" class="route-row-auto-btn is-active js-row-auto-time" aria-pressed="true" aria-label="Hora automática en {{ o.order_no }}" title="Hora automática en esta línea (clic para editar manualmente)">Auto</button>
-              </div>
-            </td>
-
             <td class="center route-col-actions">
               <a class="route-edit-icon-btn" href="/order/{{ o.order_no }}/edit?next={{ ('/routes/' ~ route_id ~ '?month=' ~ month)|urlencode }}" aria-label="Editar pedido {{ o.order_no }}" title="Editar pedido {{ o.order_no }}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -284,7 +258,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="13" class="muted">No hay pedidos para este d&iacute;a.</td>
+            <td colspan="10" class="muted">No hay pedidos para este d&iacute;a.</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -298,7 +272,88 @@
       const form = document.getElementById("routeForm");
       if (!tbody || !form) return;
 
+      const routeId = "{{ route_id }}";
+      const AUTO_STORAGE_KEY = `persyrutas_autotime_route_${routeId}`;
+      const MANUAL_STOPS_KEY = `persyrutas_manual_stops_route_${routeId}`;
+
       const collapsedStops = new Set();
+      let manualStops = new Set();
+      try {
+        const savedManual = JSON.parse(localStorage.getItem(MANUAL_STOPS_KEY) || "[]");
+        if (Array.isArray(savedManual)) manualStops = new Set(savedManual.map(String));
+      } catch (_) {}
+
+      let autoTimeEnabled = false;
+      try {
+        autoTimeEnabled = localStorage.getItem(AUTO_STORAGE_KEY) === "true";
+      } catch (_) {}
+
+      function saveManualStops() {
+        try {
+          localStorage.setItem(MANUAL_STOPS_KEY, JSON.stringify(Array.from(manualStops)));
+        } catch (_) {}
+      }
+
+      function normalizeHHMM(raw) {
+        const val = String(raw || "").trim();
+        if (!val) return "";
+        const digits = val.replace(/\D/g, "");
+        if (/^\d{1,2}:\d{2}$/.test(val)) {
+          const [h, m] = val.split(":").map(Number);
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+            return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+          }
+        }
+        if (digits.length === 3) {
+          const h = Number(digits.slice(0, 1));
+          const m = Number(digits.slice(1, 3));
+          if (h >= 0 && h <= 9 && m >= 0 && m <= 59) {
+            return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+          }
+        }
+        if (digits.length === 4) {
+          const h = Number(digits.slice(0, 2));
+          const m = Number(digits.slice(2, 4));
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+            return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+          }
+        }
+        return val;
+      }
+
+      function minutes(value) {
+        const norm = normalizeHHMM(value);
+        if (!norm || !norm.includes(":")) return null;
+        const parts = norm.split(":").map(Number);
+        return parts.length === 2 && parts.every(Number.isFinite) ? parts[0] * 60 + parts[1] : null;
+      }
+
+      function clock(value) {
+        value = ((value % 1440) + 1440) % 1440;
+        return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
+      }
+
+      function syncGroupHiddenInputs(groupRows, field, value) {
+        const selectorMap = {
+          km: ".js-hidden-km",
+          segTime: ".js-hidden-seg-time",
+          day: ".js-hidden-day",
+          time: ".js-hidden-time",
+        };
+        const dataMap = {
+          km: "km",
+          segTime: "segTime",
+          day: "day",
+          time: "time",
+        };
+        const sel = selectorMap[field];
+        const dataKey = dataMap[field];
+        groupRows.forEach(row => {
+          row.dataset[dataKey] = value;
+          const hidden = row.querySelector(sel);
+          if (hidden) hidden.value = value;
+        });
+      }
 
       function syncCollapsedVisibility() {
         tbody.querySelectorAll("tr.route-row").forEach(row => {
@@ -307,17 +362,13 @@
         });
       }
 
-      function rebuildStopHeaders() {
-        tbody.querySelectorAll("tr.route-stop-header").forEach(el => el.remove());
+      function getGroups() {
         const rows = Array.from(tbody.querySelectorAll("tr.route-row"));
-        if (!rows.length) return;
-
         const groups = [];
         rows.forEach((row, idx) => {
           const pos = idx + 1;
           const posInput = row.querySelector(".js-pos-input");
           if (posInput) posInput.value = String(pos);
-
           const key = row.dataset.stopKey || row.dataset.orderNo || String(pos);
           if (!groups.length || groups[groups.length - 1].key !== key) {
             groups.push({ key, rows: [row] });
@@ -325,12 +376,57 @@
             groups[groups.length - 1].rows.push(row);
           }
         });
+        return groups;
+      }
+
+      function recalculateStops() {
+        if (!autoTimeEnabled) return;
+        const headers = Array.from(tbody.querySelectorAll("tr.route-stop-header"));
+        let current = null;
+        headers.forEach((headerTr, index) => {
+          const key = headerTr.dataset.stopKey;
+          const timeInput = headerTr.querySelector(".js-stop-time");
+          const segInput = headerTr.querySelector(".js-stop-seg-time");
+          if (!timeInput) return;
+
+          const isAuto = !manualStops.has(key);
+          const groupRows = Array.from(tbody.querySelectorAll("tr.route-row")).filter(
+            r => (r.dataset.stopKey || r.dataset.orderNo) === key
+          );
+
+          if (index === 0) {
+            current = minutes(timeInput.value);
+            if (current !== null) {
+              const formatted = clock(current);
+              timeInput.value = formatted;
+              syncGroupHiddenInputs(groupRows, "time", formatted);
+            }
+          } else if (!isAuto) {
+            const manualMin = minutes(timeInput.value);
+            if (manualMin !== null) current = manualMin;
+          } else {
+            const segMin = minutes(segInput && segInput.value);
+            if (current !== null && segMin !== null) {
+              current += segMin;
+              const formatted = clock(current);
+              timeInput.value = formatted;
+              syncGroupHiddenInputs(groupRows, "time", formatted);
+            } else {
+              const fallback = minutes(timeInput.value);
+              if (fallback !== null) current = fallback;
+            }
+          }
+        });
+      }
+
+      function rebuildStopHeaders() {
+        tbody.querySelectorAll("tr.route-stop-header").forEach(el => el.remove());
+        const groups = getGroups();
+        if (!groups.length) return;
 
         groups.forEach((group, groupIdx) => {
           const stopNumber = groupIdx + 1;
           const firstRow = group.rows[0];
-          const clientName = firstRow.dataset.clientName || "-";
-          const address = firstRow.dataset.address || "-";
           const totalOrders = group.rows.length;
           const totalBultos = group.rows.reduce((sum, r) => sum + (parseInt(r.dataset.bultos || "0", 10) || 0), 0);
           const totalWarnings = group.rows.reduce((sum, r) => sum + (parseInt(r.dataset.warnCount || "0", 10) || 0), 0);
@@ -339,14 +435,19 @@
             .filter(Boolean)
             .join("\n");
           const isCollapsed = collapsedStops.has(group.key);
-          const canCollapse = totalOrders > 1;
+          const isManual = manualStops.has(group.key);
+
+          const initialKm = firstRow.dataset.km || "";
+          const initialSegTime = firstRow.dataset.segTime || "";
+          const initialDay = firstRow.dataset.day || "";
+          const initialTime = firstRow.dataset.time || "";
 
           const headerTr = document.createElement("tr");
           headerTr.className = "route-stop-header" + (isCollapsed ? " is-collapsed" : "");
           headerTr.dataset.stopKey = group.key;
 
           const td = document.createElement("td");
-          td.colSpan = 13;
+          td.colSpan = 10;
 
           const wrap = document.createElement("div");
           wrap.className = "route-stop-header-inner";
@@ -354,50 +455,154 @@
           const left = document.createElement("div");
           left.className = "route-stop-header-left";
 
-          if (canCollapse) {
-            const toggleBtn = document.createElement("button");
-            toggleBtn.type = "button";
-            toggleBtn.className = "route-stop-collapse-btn";
-            toggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
-            toggleBtn.setAttribute("aria-label", `${isCollapsed ? "Desplegar" : "Plegar"} parada ${stopNumber}`);
-            toggleBtn.innerHTML = isCollapsed ? "&#9656;" : "&#9662;";
-            toggleBtn.addEventListener("click", function () {
-              if (collapsedStops.has(group.key)) {
-                collapsedStops.delete(group.key);
-              } else {
-                collapsedStops.add(group.key);
-              }
-              rebuildStopHeaders();
-            });
-            left.appendChild(toggleBtn);
-          } else {
-            const dot = document.createElement("span");
-            dot.className = "route-stop-dot";
-            dot.setAttribute("aria-hidden", "true");
-            dot.innerHTML = "&#9662;";
-            left.appendChild(dot);
-          }
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "route-stop-collapse-btn";
+          toggleBtn.setAttribute("aria-expanded", String(!isCollapsed));
+          toggleBtn.setAttribute("aria-label", `${isCollapsed ? "Desplegar" : "Plegar"} parada ${stopNumber}`);
+          toggleBtn.innerHTML = isCollapsed ? "&#9656;" : "&#9662;";
+          toggleBtn.addEventListener("click", function () {
+            if (collapsedStops.has(group.key)) {
+              collapsedStops.delete(group.key);
+            } else {
+              collapsedStops.add(group.key);
+            }
+            rebuildStopHeaders();
+          });
+          left.appendChild(toggleBtn);
 
           const title = document.createElement("strong");
           title.className = "route-stop-title";
           title.textContent = `Parada ${stopNumber}`;
           left.appendChild(title);
 
-          const right = document.createElement("div");
-          right.className = "route-stop-header-right";
-
           const counts = document.createElement("span");
           counts.className = "route-stop-counts";
           counts.textContent = `${totalOrders} ${totalOrders === 1 ? "pedido" : "pedidos"} \u00b7 ${totalBultos} ${totalBultos === 1 ? "bulto" : "bultos"}`;
-          right.appendChild(counts);
+          left.appendChild(counts);
 
           if (totalWarnings > 0) {
             const warn = document.createElement("span");
             warn.className = "route-warn-chip";
             warn.innerHTML = `&#9888; ${totalWarnings} ${totalWarnings === 1 ? "aviso" : "avisos"}`;
             if (warnTips) warn.title = warnTips;
-            right.appendChild(warn);
+            left.appendChild(warn);
           }
+
+          const right = document.createElement("div");
+          right.className = "route-stop-header-right v5-stop-controls";
+
+          const kmInput = document.createElement("input");
+          kmInput.type = "number";
+          kmInput.min = "0";
+          kmInput.step = "1";
+          kmInput.placeholder = "Km";
+          kmInput.value = initialKm;
+          kmInput.className = "route-inline-num v5-stop-km js-stop-km";
+          kmInput.setAttribute("aria-label", `Kilómetros parada ${stopNumber}`);
+          kmInput.addEventListener("input", function () {
+            syncGroupHiddenInputs(group.rows, "km", kmInput.value);
+          });
+
+          const segInput = document.createElement("input");
+          segInput.type = "text";
+          segInput.inputMode = "numeric";
+          segInput.maxLength = 5;
+          segInput.placeholder = "00:00";
+          segInput.value = initialSegTime;
+          segInput.className = "route-inline-time v5-stop-seg js-stop-seg-time";
+          segInput.setAttribute("aria-label", `Tiempo tramo parada ${stopNumber}`);
+          segInput.addEventListener("input", function () {
+            syncGroupHiddenInputs(group.rows, "segTime", segInput.value);
+            if (autoTimeEnabled) recalculateStops();
+          });
+          segInput.addEventListener("blur", function () {
+            const norm = normalizeHHMM(segInput.value);
+            if (norm !== segInput.value) {
+              segInput.value = norm;
+              syncGroupHiddenInputs(group.rows, "segTime", norm);
+              if (autoTimeEnabled) recalculateStops();
+            }
+          });
+
+          const combo = document.createElement("div");
+          combo.className = "route-day-time-combo v5-stop-daytime";
+
+          const daySel = document.createElement("select");
+          daySel.className = "route-inline-select js-stop-day";
+          daySel.setAttribute("aria-label", `Día parada ${stopNumber}`);
+          const emptyOpt = document.createElement("option");
+          emptyOpt.value = "";
+          emptyOpt.textContent = "Día";
+          daySel.appendChild(emptyOpt);
+          ["L", "M", "X", "J", "V"].forEach(optVal => {
+            const opt = document.createElement("option");
+            opt.value = optVal;
+            opt.textContent = optVal;
+            if (initialDay === optVal) opt.selected = true;
+            daySel.appendChild(opt);
+          });
+          daySel.addEventListener("change", function () {
+            syncGroupHiddenInputs(group.rows, "day", daySel.value);
+          });
+
+          const timeInput = document.createElement("input");
+          timeInput.type = "text";
+          timeInput.inputMode = "numeric";
+          timeInput.maxLength = 5;
+          timeInput.placeholder = "00:00";
+          timeInput.value = initialTime;
+          timeInput.className = "route-inline-time v5-stop-time-in js-stop-time";
+          timeInput.setAttribute("aria-label", `Hora parada ${stopNumber}`);
+
+          const autoBtn = document.createElement("button");
+          autoBtn.type = "button";
+          autoBtn.className = "route-row-auto-btn js-stop-auto-time" + (isManual ? "" : " is-active");
+          autoBtn.setAttribute("aria-pressed", String(!isManual));
+          autoBtn.textContent = isManual ? "Manual" : "Auto";
+          autoBtn.title = "Alternar cálculo automático o edición manual en esta parada";
+
+          timeInput.addEventListener("input", function () {
+            syncGroupHiddenInputs(group.rows, "time", timeInput.value);
+            if (autoTimeEnabled && groupIdx > 0 && !manualStops.has(group.key)) {
+              manualStops.add(group.key);
+              saveManualStops();
+              autoBtn.setAttribute("aria-pressed", "false");
+              autoBtn.classList.remove("is-active");
+              autoBtn.textContent = "Manual";
+            }
+            if (autoTimeEnabled) recalculateStops();
+          });
+          timeInput.addEventListener("blur", function () {
+            const norm = normalizeHHMM(timeInput.value);
+            if (norm !== timeInput.value) {
+              timeInput.value = norm;
+              syncGroupHiddenInputs(group.rows, "time", norm);
+              if (autoTimeEnabled) recalculateStops();
+            }
+          });
+
+          autoBtn.addEventListener("click", function () {
+            const nextAuto = manualStops.has(group.key);
+            if (nextAuto) {
+              manualStops.delete(group.key);
+            } else {
+              manualStops.add(group.key);
+            }
+            saveManualStops();
+            autoBtn.setAttribute("aria-pressed", String(nextAuto));
+            autoBtn.classList.toggle("is-active", nextAuto);
+            autoBtn.textContent = nextAuto ? "Auto" : "Manual";
+            if (nextAuto && autoTimeEnabled) recalculateStops();
+          });
+
+          combo.appendChild(daySel);
+          combo.appendChild(timeInput);
+
+          right.appendChild(kmInput);
+          right.appendChild(segInput);
+          right.appendChild(combo);
+          right.appendChild(autoBtn);
 
           wrap.appendChild(left);
           wrap.appendChild(right);
@@ -431,6 +636,7 @@
         draggedRows = [];
         tbody.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target"));
         rebuildStopHeaders();
+        if (autoTimeEnabled) recalculateStops();
       }
 
       function onDragOver(e) {
@@ -468,11 +674,8 @@
           if (posInput) posInput.value = String(idx + 1);
         });
       });
-    })();
-  </script>
 
-  <script>
-    (function () {
+      // Bulk selection & joint move
       const selectAll = document.getElementById("routeSelectAll");
       const selections = Array.from(document.querySelectorAll(".js-route-select"));
       const bulkActions = document.getElementById("routeBulkActions");
@@ -482,8 +685,9 @@
       const undeliverBtn = document.getElementById("routeBulkUndeliverButton");
       const moveInput = document.getElementById("routeBulkMoveDate");
       const moveBtn = document.getElementById("routeBulkMoveButton");
+      const targetRouteSel = document.getElementById("routeBulkTargetRoute");
+      const moveRouteBtn = document.getElementById("routeBulkMoveRouteButton");
       const jointMoveToggle = document.getElementById("routeJointMoveToggle");
-      const routeForm = document.getElementById("routeForm");
       let jointMove = false;
 
       if (bulkActions && countEl && deliveryInput && deliverBtn && undeliverBtn && moveInput && moveBtn) {
@@ -494,6 +698,9 @@
           deliverBtn.disabled = checked.length === 0 || !deliveryInput.value;
           undeliverBtn.disabled = checked.length === 0;
           moveBtn.disabled = checked.length === 0 || !moveInput.value;
+          if (moveRouteBtn && targetRouteSel) {
+            moveRouteBtn.disabled = checked.length === 0 || !targetRouteSel.value;
+          }
           if (selectAll) {
             selectAll.checked = checked.length > 0 && checked.length === selections.length;
             selectAll.indeterminate = checked.length > 0 && checked.length < selections.length;
@@ -510,6 +717,7 @@
         selections.forEach(el => el.addEventListener("change", syncRouteBulk));
         deliveryInput.addEventListener("input", syncRouteBulk);
         moveInput.addEventListener("input", syncRouteBulk);
+        if (targetRouteSel) targetRouteSel.addEventListener("change", syncRouteBulk);
         syncRouteBulk();
       }
 
@@ -519,93 +727,30 @@
           jointMoveToggle.classList.toggle("is-active", jointMove);
           jointMoveToggle.setAttribute("aria-pressed", String(jointMove));
           jointMoveToggle.innerHTML = jointMove ? "Movimiento conjunto &#10003;" : "Movimiento conjunto";
-          if (routeForm) routeForm.dataset.jointMove = String(jointMove);
+          form.dataset.jointMove = String(jointMove);
         });
       }
-    })();
-  </script>
 
-  <script>
-    (function () {
-      const tbody = document.getElementById("routeBody");
+      // Auto time toggle (persisted across Guardar orden)
       const autoToggle = document.getElementById("routeAutoTimeToggle");
-      if (!tbody) return;
-      let autoTimeEnabled = false;
-
-      function minutes(value) {
-        if (!value) return null;
-        const parts = String(value || "").split(":").map(Number);
-        return parts.length === 2 && parts.every(Number.isFinite) ? parts[0] * 60 + parts[1] : null;
+      function syncAutoToggleUi() {
+        if (!autoToggle) return;
+        autoToggle.classList.toggle("is-active", autoTimeEnabled);
+        autoToggle.setAttribute("aria-pressed", String(autoTimeEnabled));
+        autoToggle.innerHTML = autoTimeEnabled ? "Hora autom&aacute;tica &#10003;" : "Hora autom&aacute;tica";
       }
-
-      function clock(value) {
-        value = ((value % 1440) + 1440) % 1440;
-        return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
-      }
-
-      function isRowAuto(row) {
-        const btn = row.querySelector(".js-row-auto-time");
-        return !btn || btn.getAttribute("aria-pressed") !== "false";
-      }
-
-      function recalculate() {
-        if (!autoTimeEnabled) return;
-        const rows = Array.from(tbody.querySelectorAll("tr.route-row"));
-        let current = null, previousKey = null;
-        rows.forEach((row, index) => {
-          const hour = row.querySelector('input[name^="route_time_"]');
-          const segment = row.querySelector('input[name^="route_segment_time_"]');
-          if (!hour) return;
-          const rowAuto = isRowAuto(row);
-          if (index === 0) {
-            current = minutes(hour.value);
-          } else if (!rowAuto) {
-            const manualMin = minutes(hour.value);
-            if (manualMin !== null) current = manualMin;
-          } else if (row.dataset.stopKey === previousKey) {
-            hour.value = current === null ? "" : clock(current);
-          } else {
-            const segMin = minutes(segment && segment.value);
-            if (current !== null && segMin !== null) {
-              current += segMin;
-              hour.value = clock(current);
-            } else {
-              const fallback = minutes(hour.value);
-              if (fallback !== null) current = fallback;
-            }
-          }
-          previousKey = row.dataset.stopKey;
-        });
-      }
+      syncAutoToggleUi();
 
       if (autoToggle) {
         autoToggle.addEventListener("click", function () {
           autoTimeEnabled = !autoTimeEnabled;
-          autoToggle.classList.toggle("is-active", autoTimeEnabled);
-          autoToggle.setAttribute("aria-pressed", String(autoTimeEnabled));
-          autoToggle.innerHTML = autoTimeEnabled ? "Hora autom&aacute;tica &#10003;" : "Hora autom&aacute;tica";
-          if (autoTimeEnabled) recalculate();
+          try {
+            localStorage.setItem(AUTO_STORAGE_KEY, String(autoTimeEnabled));
+          } catch (_) {}
+          syncAutoToggleUi();
+          if (autoTimeEnabled) recalculateStops();
         });
       }
-
-      tbody.addEventListener("click", function (event) {
-        const btn = event.target.closest(".js-row-auto-time");
-        if (!btn) return;
-        const next = btn.getAttribute("aria-pressed") === "false";
-        btn.setAttribute("aria-pressed", String(next));
-        btn.classList.toggle("is-active", next);
-        btn.textContent = next ? "Auto" : "Manual";
-        if (next && autoTimeEnabled) recalculate();
-      });
-
-      tbody.addEventListener("input", function (event) {
-        if (!autoTimeEnabled) return;
-        if (event.target.matches('input[name^="route_time_"], input[name^="route_segment_time_"]')) recalculate();
-      });
-
-      tbody.addEventListener("drop", function () {
-        if (autoTimeEnabled) setTimeout(recalculate, 0);
-      });
 
       const helpBtn = document.getElementById("routeAutoTimeHelpBtn");
       const helpPop = document.getElementById("routeAutoTimeHelpPop");

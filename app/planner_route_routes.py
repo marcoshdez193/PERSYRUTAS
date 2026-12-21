@@ -102,12 +102,16 @@ def _route_label(route, total_routes_for_day: int) -> str:
 
 
 
-def _route_redirect_url(route_id: int, month: Optional[str] = None) -> str:
+def _route_redirect_url(route_id: int, month: Optional[str] = None, request: Optional[Request] = None) -> str:
     month_ok = _safe_month(month)
+    is_embed = request is not None and request.query_params.get('embed') == '1'
     base = f'/routes/{route_id}'
+    params = []
     if month_ok:
-        return f'{base}?month={month_ok}'
-    return base
+        params.append(f'month={month_ok}')
+    if is_embed:
+        params.append('embed=1')
+    return f"{base}?{'&'.join(params)}" if params else base
 
 
 def _save_legacy_route_day_meta(day: str, return_to_base_km=None, route_name=None, route_cost=None, route_agency=None) -> None:
@@ -758,7 +762,7 @@ async def route_save_order_async(request: Request, route_id: int, month: Optiona
         _save_route_meta(route_id, return_to_base_km, route_name, route_cost, route_agency, route_driver)
     _save_legacy_route_day_meta(route.day, return_to_base_km, route_name, route_cost, route_agency)
 
-    return _redirect_notice(_route_redirect_url(route_id, month), 'Orden de ruta guardada')
+    return _redirect_notice(_route_redirect_url(route_id, month, request=request), 'Orden de ruta guardada')
 
 
 @router.post('/routes/{route_id}/toggle-contracted')
@@ -793,7 +797,7 @@ async def route_toggle_contracted(request: Request, route_id: int, month: Option
     _save_legacy_route_day_meta(route.day, return_to_base_km, route_name, route_cost, route_agency)
 
     message = 'Ruta marcada como contratada' if is_contracted else 'Ruta desmarcada como contratada'
-    return _redirect_notice(_route_redirect_url(route_id, month), message)
+    return _redirect_notice(_route_redirect_url(route_id, month, request=request), message)
 
 
 @router.post('/route/{day}/order', include_in_schema=False)
@@ -825,7 +829,7 @@ async def route_deliver_bulk(request: Request, route_id: int, month: Optional[st
     form = await request.form()
     order_nos = _clean_order_no_list(form.getlist('order_no'))
     delivery_dt = _parse_date_yyyy_mm_dd(form.get('delivery_date'))
-    redirect_url = _route_redirect_url(route_id, month)
+    redirect_url = _route_redirect_url(route_id, month, request=request)
     if not order_nos or delivery_dt is None:
         return _redirect_notice(redirect_url, 'Selecciona pedidos y una fecha de entrega valida', 'error')
 
@@ -853,7 +857,7 @@ async def route_undeliver_bulk(request: Request, route_id: int, month: Optional[
 
     form = await request.form()
     order_nos = _clean_order_no_list(form.getlist('order_no'))
-    redirect_url = _route_redirect_url(route_id, month)
+    redirect_url = _route_redirect_url(route_id, month, request=request)
     if not order_nos:
         return _redirect_notice(redirect_url, 'Selecciona al menos un pedido', 'error')
 
@@ -874,6 +878,7 @@ async def route_move_bulk_alias(request: Request, day: str, month: Optional[str]
 
 
 @router.post('/routes/{route_id}/move-bulk')
+@router.post('/routes/{route_id}/move-selected')
 async def route_move_bulk(request: Request, route_id: int, month: Optional[str] = None):
     route = _get_route_by_id(route_id) if _get_route_by_id else None
     if route is None:
@@ -881,9 +886,9 @@ async def route_move_bulk(request: Request, route_id: int, month: Optional[str] 
 
     form = await request.form()
     order_nos = _clean_order_no_list(form.getlist('order_no'))
-    ship_dt = _parse_date_yyyy_mm_dd(form.get('ship_date'))
+    ship_dt = _parse_date_yyyy_mm_dd(form.get('ship_date') or form.get('move_day'))
     target_route_id = _norm(form.get('target_route_id'))
-    redirect_url = _route_redirect_url(route_id, month)
+    redirect_url = _route_redirect_url(route_id, month, request=request)
     if not order_nos or ship_dt is None:
         return _redirect_notice(redirect_url, 'Selecciona pedidos y una fecha de destino valida', 'error')
 
@@ -891,7 +896,7 @@ async def route_move_bulk(request: Request, route_id: int, month: Optional[str] 
     target_route, choose_response = _choose_route_response(
         ship_dt,
         target_route_id,
-        f'/routes/{route_id}/move-bulk?month={_safe_month(month) or route.day[:7]}',
+        f"/routes/{route_id}/move-bulk?month={_safe_month(month) or route.day[:7]}{'&embed=1' if request.query_params.get('embed') == '1' else ''}",
         [('order_no', order_no) for order_no in order_nos] + [('ship_date', ship_dt.date().isoformat())],
         'Selecciona la ruta destino',
         redirect_url,
@@ -912,12 +917,12 @@ async def route_move_bulk(request: Request, route_id: int, month: Optional[str] 
 
 
 @router.post('/routes/{route_id}/move-route')
-def route_move_route(route_id: int, target_day: str = Form(''), month: Optional[str] = None):
+def route_move_route(request: Request, route_id: int, target_day: str = Form(''), month: Optional[str] = None):
     route = _get_route_by_id(route_id) if _get_route_by_id else None
     if route is None:
         return PlainTextResponse('Not found', status_code=404)
 
-    redirect_url = _route_redirect_url(route_id, month)
+    redirect_url = _route_redirect_url(route_id, month, request=request)
     target_dt = _parse_date_yyyy_mm_dd(target_day)
     if target_dt is None:
         return _redirect_notice(redirect_url, 'Selecciona una fecha de destino valida', 'error')
@@ -932,7 +937,7 @@ def route_move_route(route_id: int, target_day: str = Form(''), month: Optional[
             holiday_notice = f'Atencion: la fecha {target_dt.strftime("%d/%m/%Y")} esta marcada como festiva para clientes'
 
     target_month = f'{target_dt.year:04d}-{target_dt.month:02d}'
-    target_url = _route_redirect_url(moved_route.id, target_month)
+    target_url = _route_redirect_url(moved_route.id, target_month, request=request)
     if holiday_notice:
         return _redirect_notice(target_url, f"Ruta movida a {target_dt.strftime('%d/%m/%Y')}. {holiday_notice}", 'info')
     return _redirect_notice(target_url, f"Ruta movida a {target_dt.strftime('%d/%m/%Y')}")
@@ -952,7 +957,7 @@ async def route_move_selected_route(request: Request, route_id: int, month: Opti
     except Exception:
         target_route_id = 0
     target_route = _get_route_by_id(target_route_id) if target_route_id else None
-    redirect_url = _route_redirect_url(route_id, month)
+    redirect_url = _route_redirect_url(route_id, month, request=request)
 
     if not order_nos or target_route is None or target_route.id == route.id or target_route.day != route.day:
         return _redirect_notice(redirect_url, 'Selecciona pedidos y una ruta valida del mismo dia', 'error')
@@ -960,7 +965,7 @@ async def route_move_selected_route(request: Request, route_id: int, month: Opti
     with _Session(_engine) as s:
         orders = _move_orders_between_routes(s, _Order, _RouteStop, _select, _delete, order_nos, route.id, target_route.id)
 
-    return _redirect_notice(_route_redirect_url(target_route.id, month), f'{len(orders)} pedidos movidos a la ruta seleccionada')
+    return _redirect_notice(_route_redirect_url(target_route.id, month, request=request), f'{len(orders)} pedidos movidos a la ruta seleccionada')
 
 
 

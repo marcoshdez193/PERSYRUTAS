@@ -105,7 +105,8 @@ def univers_route(request: Request, route_id: int):
     previous_order = None
     shown_clients = set()
     for row in rows:
-        observations = [value for value in (row.info_text, row.package_type, row.package_info) if value and str(value).strip() and str(value).strip().lower() != 'normal']
+        info_text = str(row.info_text).strip() if getattr(row, 'info_text', None) and str(row.info_text).strip() else ''
+        observations = [value for value in (row.package_type, row.package_info) if value and str(value).strip() and str(value).strip().lower() != 'normal']
         first_for_order = row.order_no != previous_order
         client_key = str(row.client or '').strip().casefold()
         show_client = first_for_order and client_key not in shown_clients
@@ -124,7 +125,8 @@ def univers_route(request: Request, route_id: int):
             'height': row.height_cm if row.height_cm is not None else '-',
             'day': '' if is_delivered else (row.route_day_code or '-'),
             'time': '' if is_delivered else (row.route_time or '-'),
-            'observations': ' · '.join(str(value).strip() for value in observations) or '-',
+            'info_text': info_text if first_for_order else '',
+            'observations': ' · '.join(str(value).strip() for value in observations) or ('-' if not (first_for_order and info_text) else ''),
             'delivery_date': row.delivery_date.strftime('%d/%m/%Y') if row.delivery_date else '',
             'contacted': bool(getattr(row, 'contacted', False)),
             'delivered': is_delivered,

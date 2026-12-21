@@ -14,24 +14,14 @@
 
     <div class="queue-header-controls">
       <div class="queue-filter-chips" role="group" aria-label="Filtros de pendientes">
-        {% if queue_view == 'dates' %}
-          <button type="button" class="queue-chip is-active" data-queue-chip="all" aria-pressed="true">
-            <span>Todos</span>
-            <span class="queue-chip-count">{{ orders|length }}</span>
-          </button>
-          <button type="button" class="queue-chip" data-queue-chip="dates" aria-pressed="false">
-            <span>Fecha pendiente</span>
-          </button>
-        {% else %}
-          <a class="queue-chip" href="/queue">Todos</a>
-          <a class="queue-chip" href="/queue">Fecha pendiente</a>
-        {% endif %}
-        {% if request.state.user and request.state.user['sensitive_data'] %}
-          <a class="queue-chip {% if queue_view == 'prices' %}is-active{% endif %}" href="/queue?view=prices" {% if queue_view == 'prices' %}aria-current="page"{% endif %}>
-            <span>Precio pendiente</span>
-            {% if queue_view == 'prices' %}<span class="queue-chip-count">{{ orders|length }}</span>{% endif %}
-          </a>
-        {% endif %}
+        <a class="queue-chip {% if queue_view == 'dates' %}is-active{% endif %}" href="/queue" {% if queue_view == 'dates' %}aria-current="page"{% endif %}>
+          <span>Fecha pendiente</span>
+          <span class="queue-chip-count">{{ dates_count }}</span>
+        </a>
+        <a class="queue-chip {% if queue_view == 'prices' %}is-active{% endif %}" href="/queue?view=prices" {% if queue_view == 'prices' %}aria-current="page"{% endif %}>
+          <span>Precio pendiente</span>
+          <span class="queue-chip-count">{{ prices_count }}</span>
+        </a>
       </div>
 
       <div class="queue-search-box">

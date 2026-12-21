@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import re
 
@@ -590,6 +590,7 @@ def build_route_sheet_rows(orders, packages_by_order: dict[str, list], saved_pos
             if dur:
                 tiempo_tramo = dur
 
+        order_info = norm_fn(getattr(order, "info_text", None))
         pkg_rows = packages_by_order.get(order.order_no, []) or [None]
 
         for package in pkg_rows:
@@ -638,6 +639,7 @@ def build_route_sheet_rows(orders, packages_by_order: dict[str, list], saved_pos
                     "an": an,
                     "al": al,
                     "obs": obs,
+                    "info_text": order_info,
                     "km_tramo": km_tramo,
                     "tiempo_tramo": tiempo_tramo,
                     "dia": dia,

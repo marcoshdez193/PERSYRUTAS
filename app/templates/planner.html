@@ -1,50 +1,59 @@
 {% extends "base.html" %}
 
 {% block content %}
+  {% set month_parts = month.split('-') if month and '-' in month else ['2026', '01'] %}
+  {% set cur_y = month_parts[0]|int %}
+  {% set cur_m = month_parts[1]|int %}
+  {% set prev_y = (cur_y - 1) if cur_m == 1 else cur_y %}
+  {% set prev_m = 12 if cur_m == 1 else (cur_m - 1) %}
+  {% set next_y = (cur_y + 1) if cur_m == 12 else cur_y %}
+  {% set next_m = 1 if cur_m == 12 else (cur_m + 1) %}
+  {% set prev_month = '%04d-%02d'|format(prev_y, prev_m) %}
+  {% set next_month = '%04d-%02d'|format(next_y, next_m) %}
+  {% set month_short = '%02d/%02d'|format(cur_m, cur_y % 100) %}
+
   <div id="plannerSplitLayout" class="planner-split-layout">
     <div class="planner-split-left">
-      <div class="planner-head">
-        <div>
+      <div class="planner-head v5-planner-head">
+        <div class="v5-planner-head-top">
           <h1 style="margin:0;">Planificador mensual</h1>
-        </div>
 
-        <div class="planner-tools">
-          <form method="post" action="/planner/create-route" class="planner-holiday-form">
-            <input type="hidden" name="month" value="{{ month }}">
-            <input type="hidden" name="holiday_date" value="{{ selected_holiday_date }}">
-            <label class="muted planner-tool-label" for="create_route_date">Nueva ruta</label>
-            <input id="create_route_date" class="field-input" type="date" name="create_route_date" value="{{ selected_create_route_date }}" />
-            <button class="btn secondary" type="submit">Crear ruta</button>
-          </form>
-          <form method="post" action="/planner/holiday" class="planner-holiday-form">
-            <input type="hidden" name="month" value="{{ month }}">
-            <label class="muted planner-tool-label" for="holiday_date">Festivo</label>
-            <input id="holiday_date" class="field-input" type="date" name="holiday_date" value="{{ selected_holiday_date }}" />
-            <button id="holidayToggleButton" class="btn secondary planner-holiday-btn {% if selected_holiday_is_marked %}is-remove{% endif %}" type="submit">{% if selected_holiday_is_marked %}Quitar festivo{% else %}Marcar festivo{% endif %}</button>
-          </form>
-
-          <form method="get" action="/planner" class="planner-month-form">
+          <form method="get" action="/planner" class="v5-month-nav" id="plannerMonthForm">
             <input type="hidden" name="holiday_date" value="{{ selected_holiday_date }}">
             <input type="hidden" name="create_route_date" value="{{ selected_create_route_date }}">
-            <label class="muted planner-tool-label">Mes</label>
-            <input class="field-input" type="month" name="month" value="{{ month }}" />
-            <button class="btn secondary" type="submit">Ir</button>
+            <a class="btn secondary v5-month-arrow" href="/planner?month={{ prev_month }}&holiday_date={{ selected_holiday_date }}&create_route_date={{ selected_create_route_date }}" aria-label="Mes anterior">&lsaquo;</a>
+            <label class="v5-month-display" title="Cambiar mes">
+              <span>{{ month_short }}</span>
+              <input class="v5-month-native" type="month" name="month" value="{{ month }}" onchange="this.form.submit()" aria-label="Seleccionar mes">
+            </label>
+            <a class="btn secondary v5-month-arrow" href="/planner?month={{ next_month }}&holiday_date={{ selected_holiday_date }}&create_route_date={{ selected_create_route_date }}" aria-label="Mes siguiente">&rsaquo;</a>
+          </form>
+        </div>
+
+        <div class="planner-tools v5-planner-tools">
+          <form method="post" action="/planner/create-route" class="planner-holiday-form v5-tool-group">
+            <input type="hidden" name="month" value="{{ month }}">
+            <input type="hidden" name="holiday_date" value="{{ selected_holiday_date }}">
+            <input id="create_route_date" class="field-input v5-tool-date" type="date" name="create_route_date" value="{{ selected_create_route_date }}" aria-label="Fecha nueva ruta" />
+            <button class="btn secondary v5-tool-btn" type="submit">Crear</button>
           </form>
 
-          {% if request.state.user and request.state.user['sensitive_data'] %}<a class="btn secondary" href="/planner/export?month={{ month }}">Excel mes</a>{% endif %}
+          <span class="v5-tool-sep" aria-hidden="true"></span>
+
+          <form method="post" action="/planner/holiday" class="planner-holiday-form v5-tool-group">
+            <input type="hidden" name="month" value="{{ month }}">
+            <input id="holiday_date" class="field-input v5-tool-date" type="date" name="holiday_date" value="{{ selected_holiday_date }}" aria-label="Fecha festivo" />
+            <button id="holidayToggleButton" class="btn secondary v5-tool-btn planner-holiday-btn {% if selected_holiday_is_marked %}is-remove{% endif %}" type="submit">{% if selected_holiday_is_marked %}Quitar festivo{% else %}Festivo{% endif %}</button>
+          </form>
+
+          {% if request.state.user and request.state.user['sensitive_data'] %}
+            <span class="v5-tool-sep" aria-hidden="true"></span>
+            <a class="btn secondary v5-tool-btn" href="/planner/export?month={{ month }}">Excel mes</a>
+          {% endif %}
         </div>
       </div>
 
-      <div class="card" style="padding:14px; margin-bottom:14px;">
-        <div class="muted" style="display:flex; gap:16px; flex-wrap:wrap;">
-          <div><strong>{{ summary.total_days_with_orders }}</strong> d&iacute;as con rutas</div>
-          <div><strong>{{ summary.total_orders }}</strong> pedidos en el mes</div>
-          <div><strong>{{ summary.total_packages }}</strong> bultos en el mes</div>
-          <div><strong>{{ summary.total_warnings }}</strong> avisos &#9888;</div>
-        </div>
-      </div>
-
-      <div class="grid-month">
+      <div class="grid-month v5-grid-month">
         <div class="dow">L</div><div class="dow">M</div><div class="dow">X</div><div class="dow">J</div><div class="dow">V</div><div class="dow">S</div><div class="dow">D</div>
 
         {% for cell in calendar_cells %}
@@ -70,7 +79,7 @@
                       <span>450+ cm</span>
                     </div>
                   {% endif %}
-                  <div class="planner-route-list" style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
+                  <div class="planner-route-list">
                     {% for route in cell.routes %}
                       <a
                         class="primary-link planner-route-link {% if route.all_delivered %}primary-link-complete{% elif route.is_contracted %}primary-link-contracted{% endif %}"
@@ -94,16 +103,6 @@
     </div>
 
     <aside id="plannerSplitRight" class="planner-split-right" aria-hidden="true">
-      <div class="planner-split-bar">
-        <div class="planner-split-title-wrap">
-          <span class="planner-split-eyebrow">Detalle de ruta</span>
-          <strong id="plannerSplitTitle" class="planner-split-title">Ruta</strong>
-        </div>
-        <div class="planner-split-actions">
-          <a id="plannerSplitFullLink" class="btn secondary btn-sm" href="#">Pantalla completa</a>
-          <button id="plannerSplitClose" class="btn secondary btn-sm" type="button" aria-label="Cerrar panel de ruta">Cerrar &#10005;</button>
-        </div>
-      </div>
       <div id="plannerSplitLoading" class="planner-split-loading" hidden>Cargando ruta...</div>
       <iframe id="plannerRouteFrame" class="planner-route-frame" title="Detalle de la ruta seleccionada"></iframe>
     </aside>
@@ -117,7 +116,7 @@
         const holidays = new Set({{ holiday_days|tojson }});
         function syncHolidayButton(){
           const isMarked = holidays.has(input.value || "");
-          button.textContent = isMarked ? "Quitar festivo" : "Marcar festivo";
+          button.textContent = isMarked ? "Quitar festivo" : "Festivo";
           button.classList.toggle("is-remove", isMarked);
         }
         input.addEventListener("change", syncHolidayButton);
@@ -127,14 +126,11 @@
       const layout = document.getElementById("plannerSplitLayout");
       const rightPanel = document.getElementById("plannerSplitRight");
       const frame = document.getElementById("plannerRouteFrame");
-      const titleEl = document.getElementById("plannerSplitTitle");
-      const fullLink = document.getElementById("plannerSplitFullLink");
-      const closeBtn = document.getElementById("plannerSplitClose");
       const loadingEl = document.getElementById("plannerSplitLoading");
-      if(!layout || !rightPanel || !frame || !titleEl || !fullLink || !closeBtn) return;
+      if(!layout || !rightPanel || !frame) return;
 
       const monthStr = "{{ month }}";
-      const weekdayLabels = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "S?"];
+      const weekdayLabels = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "S\u00e1"];
       if (monthStr && monthStr.includes("-")) {
         const [yy, mm] = monthStr.split("-").map(Number);
         document.querySelectorAll(".day[data-day-num]").forEach(dayEl => {
@@ -145,23 +141,25 @@
           const span = dayEl.querySelector(".day-weekday-short");
           if (span) span.textContent = weekdayLabels[wd];
           if (wd === 0) dayEl.classList.add("is-sunday");
+          if (wd === 6) dayEl.classList.add("is-saturday");
         });
       }
 
       let activeLink = null;
+      let activeDay = null;
 
       function openRoutePanel(link) {
         const href = link.getAttribute("href");
         if (!href) return;
         const embedHref = href + (href.includes("?") ? "&" : "?") + "embed=1";
-        const label = link.dataset.routeLabel || link.textContent.trim();
 
         if (activeLink) activeLink.classList.remove("is-selected-route");
+        if (activeDay) activeDay.classList.remove("is-selected-day");
         activeLink = link;
         activeLink.classList.add("is-selected-route");
+        activeDay = link.closest(".day");
+        if (activeDay) activeDay.classList.add("is-selected-day");
 
-        titleEl.textContent = label;
-        fullLink.setAttribute("href", href);
         rightPanel.setAttribute("aria-hidden", "false");
         document.body.classList.add("planner-split-active");
         layout.classList.add("is-split-open");
@@ -177,6 +175,10 @@
         if (activeLink) {
           activeLink.classList.remove("is-selected-route");
           activeLink = null;
+        }
+        if (activeDay) {
+          activeDay.classList.remove("is-selected-day");
+          activeDay = null;
         }
         setTimeout(() => {
           if (!layout.classList.contains("is-split-open")) {
@@ -198,7 +200,12 @@
         });
       });
 
-      closeBtn.addEventListener("click", closeRoutePanel);
+      window.addEventListener("message", function (event) {
+        if (event.data === "closeRoutePanel") {
+          closeRoutePanel();
+        }
+      });
+
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && layout.classList.contains("is-split-open")) {
           closeRoutePanel();

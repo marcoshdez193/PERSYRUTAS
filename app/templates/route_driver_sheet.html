@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -75,6 +75,16 @@
     .w-imp { width: 8%; }
     .w-portes { width: 7%; }
     .w-obs { width: 11%; }
+    .sheet-info-alert {
+      display: inline-block;
+      background: #fef3c7;
+      border: 1px solid #d97706;
+      color: #92400e;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-bottom: 2px;
+    }
 
     @page { size: A4 landscape; margin: 10mm; }
     @media print {
@@ -111,7 +121,14 @@
       {% for r in rows %}
       <tr class="{% if r.client_break %}client-break{% endif %}">
         {% for c in columns %}
-        <td class="{{ c.td_class }}">{{ r.get(c.key, "-") }}</td>
+        <td class="{{ c.td_class }}">
+          {% if c.key == 'obs' and r.info_text %}
+            <div class="sheet-info-alert">&#9888; {{ r.info_text }}</div>
+            {% if r.obs and r.obs != '-' %}<div>{{ r.obs }}</div>{% endif %}
+          {% else %}
+            {{ r.get(c.key, "-") }}
+          {% endif %}
+        </td>
         {% endfor %}
       </tr>
       {% else %}

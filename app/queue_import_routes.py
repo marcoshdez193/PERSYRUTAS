@@ -115,14 +115,18 @@ def _order_has_price(order) -> bool:
 
 @router.get('/queue', response_class=HTMLResponse)
 def queue(request: Request, view: str = 'dates'):
-    user = getattr(request.state, 'user', None)
-    price_view = view == 'prices' and bool(user and dict(user).get('sensitive_data'))
+    price_view = view == 'prices'
     with _Session(_engine) as s:
+        dates_rows = s.execute(_select(_Order).where(_Order.ship_date == None).order_by(_Order.order_no.asc())).scalars().all()
+        dates_count = len(dates_rows)
         if price_view:
             all_orders = s.execute(_select(_Order).order_by(_Order.ship_date.desc(), _Order.order_no.asc())).scalars().all()
             rows = [order for order in all_orders if not _order_has_price(order)]
+            prices_count = len(rows)
         else:
-            rows = s.execute(_select(_Order).where(_Order.ship_date == None).order_by(_Order.order_no.asc())).scalars().all()
+            rows = dates_rows
+            all_amounts = s.execute(_select(_Order.amount_ht)).scalars().all()
+            prices_count = sum(1 for amt in all_amounts if not _order_has_price(type('_O', (), {'amount_ht': amt})()))
 
     pdf_links: dict[str, str] = {}
     try:
@@ -136,7 +140,7 @@ def queue(request: Request, view: str = 'dates'):
     return _templates.TemplateResponse(
         request,
         'queue.html',
-        {'request': request, 'orders': rows, 'queue_view': ('prices' if price_view else 'dates'), 'has_warning': _has_warning, 'pdf_links': pdf_links, 'now': datetime.now().strftime('%d/%m/%Y %H:%M')},
+        {'request': request, 'orders': rows, 'queue_view': ('prices' if price_view else 'dates'), 'dates_count': dates_count, 'prices_count': prices_count, 'has_warning': _has_warning, 'pdf_links': pdf_links, 'now': datetime.now().strftime('%d/%m/%Y %H:%M')},
     )
 
 

@@ -153,7 +153,7 @@ _ORDER_RULES = (
         (r"^/routes/([^/]+)/order-async$", "Guardó la planificación de pedidos de la ruta {}"),
         (r"^/routes/([^/]+)/deliver-bulk$", "Marcó pedidos como entregados en la ruta {}"),
         (r"^/routes/([^/]+)/undeliver-bulk$", "Quitó la entrega de pedidos de la ruta {}"),
-        (r"^/routes/([^/]+)/(?:move-bulk|move-selected-route)$", "Movió pedidos de la ruta {}"),
+        (r"^/routes/([^/]+)/(?:move-bulk|move-selected|move-selected-route)$", "Movió pedidos de la ruta {}"),
         (r"^/route/([^/]+)/(?:order|deliver-bulk|undeliver-bulk|move-bulk)$", "Modificó pedidos de la ruta {}"),
         (r"^/queue/", "Modificó pedidos pendientes"),
         (r"^/orders/", "Modificó varios pedidos"),
@@ -192,8 +192,8 @@ def _friendly_order_details(path: str, values: dict[str, list[str]]) -> str:
         return f"Pedidos: {', '.join(selected) or '—'}\nFecha de entrega: {_display_date(_first(values, 'delivery_date')) or '—'}"
     if "undeliver-bulk" in path:
         return f"Pedidos: {', '.join(selected) or '—'}\nEntrega eliminada"
-    if "move-bulk" in path or "move-selected-route" in path or "/orders/ship-date-bulk" in path or "/queue/" in path:
-        target = _first(values, "ship_date") or _first(values, "target_day")
+    if "move-bulk" in path or "move-selected" in path or "move-selected-route" in path or "/orders/ship-date-bulk" in path or "/queue/" in path:
+        target = _first(values, "ship_date") or _first(values, "move_day") or _first(values, "target_day")
         return f"Pedidos: {', '.join(selected) or '—'}\nNueva fecha de ruta: {_display_date(target) or '—'}"
     if path.endswith("/order-async") or re.match(r"^/route/[^/]+/order$", path):
         order_ids = [key[4:] for key in values if key.startswith("pos_")]
