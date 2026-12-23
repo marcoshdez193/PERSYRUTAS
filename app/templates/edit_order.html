@@ -286,7 +286,8 @@
         <div id="portesAlertBox" class="v3-portes-alert-box">
           <span class="v3-portes-alert-text">&#9888; No est&aacute; marcada la casilla de portes pagados (importe &lt; 700 &euro;)</span>
           <div class="v3-portes-actions">
-            <button type="button" id="portesSendMailBtn" class="btn secondary v3-portes-mail-btn">Enviar correo</button>
+            <a id="portesSendMailBtn" class="btn secondary v3-portes-mail-btn" href="{{ portes_mailto }}">Enviar correo</a>
+            <button type="button" id="portesDownloadEmlBtn" class="btn secondary v3-portes-mail-btn">Descargar .eml</button>
             <button type="button" id="portesEditMailBtn" class="btn secondary v3-portes-mail-btn">Editar correo</button>
           </div>
         </div>
@@ -730,39 +731,68 @@
       .replace(/\{importe\}/g, orderVars.importe);
   }
 
+  const emlBtn = document.getElementById("portesDownloadEmlBtn");
+
   function showFeedback(msg){
     if(!feedbackEl) return;
     feedbackEl.textContent = msg;
     feedbackEl.style.display = "block";
   }
 
-  async function triggerSendMail(){
+  function getResolvedEmail(){
     const tpl = onceOverride || savedTemplate;
-    const to = (tpl.to || "service-commercial-1@univers-home.com").trim();
-    const cc = (tpl.cc || "").trim();
-    const subject = applyVars(tpl.subject);
-    const body = applyVars(tpl.body);
+    return {
+      to: (tpl.to || "service-commercial-1@univers-home.com").trim(),
+      cc: (tpl.cc || "").trim(),
+      subject: applyVars(tpl.subject),
+      body: applyVars(tpl.body),
+    };
+  }
 
+  function syncMailtoHref(){
+    const email = getResolvedEmail();
     const params = [];
-    if(cc) params.push("cc=" + encodeURIComponent(cc));
-    params.push("subject=" + encodeURIComponent(subject));
-    params.push("body=" + encodeURIComponent(body));
-    const mailtoUrl = "mailto:" + to.split(",").map(s => encodeURIComponent(s.trim())).filter(Boolean).join(",") + "?" + params.join("&");
+    if(email.cc) params.push("cc=" + encodeURIComponent(email.cc));
+    params.push("subject=" + encodeURIComponent(email.subject));
+    params.push("body=" + encodeURIComponent(email.body));
+    const toPart = email.to.split(",").map(s => encodeURIComponent(s.trim())).filter(Boolean).join(",");
+    sendBtn.setAttribute("href", "mailto:" + toPart + "?" + params.join("&"));
+  }
+  syncMailtoHref();
 
-    try{
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        await navigator.clipboard.writeText("Para: " + to + (cc ? "\nCC: " + cc : "") + "\nAsunto: " + subject + "\n\n" + body);
-      }
-    }catch(_){}
+  function encodeUtf8Base64(str){
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
 
-    const link = document.createElement("a");
-    link.href = mailtoUrl;
-    link.style.display = "none";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    showFeedback("Abriendo cliente de correo (texto copiado al portapapeles por si no tienes gestor de correo configurado).");
+  function downloadEml(){
+    const email = getResolvedEmail();
+    const subjEncoded = "=?UTF-8?B?" + encodeUtf8Base64(email.subject) + "?=";
+    const headers = [
+      "X-Unsent: 1",
+      "To: " + email.to,
+    ];
+    if(email.cc) headers.push("Cc: " + email.cc);
+    headers.push(
+      "Subject: " + subjEncoded,
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: 8bit",
+      ""
+    );
+    const emlContent = headers.join("\r\n") + "\r\n" + email.body.replace(/\r?\n/g, "\r\n");
+    const blob = new Blob([emlContent], { type: "message/rfc822;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "reclamacion_portes_" + (orderVars.pedido || "pedido") + ".eml";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showFeedback("Archivo .eml descargado. Ábrelo para enviarlo desde tu programa de correo.");
   }
 
   function openModal(){
@@ -778,7 +808,7 @@
     modal.hidden = true;
   }
 
-  sendBtn.addEventListener("click", triggerSendMail);
+  if(emlBtn) emlBtn.addEventListener("click", downloadEml);
   editBtn.addEventListener("click", openModal);
   if(closeBtn) closeBtn.addEventListener("click", closeModal);
   if(cancelBtn) cancelBtn.addEventListener("click", closeModal);
@@ -797,8 +827,9 @@
         subject: subjEl.value,
         body: bodyEl.value,
       };
+      syncMailtoHref();
       closeModal();
-      showFeedback("Cambios aplicados solo para este envío. Pulsa «Enviar correo» para enviarlo.");
+      showFeedback("Cambios aplicados solo para este envío. Pulsa «Enviar correo» o «Descargar .eml».");
     });
   }
 
@@ -820,6 +851,7 @@
         if(r.ok){
           savedTemplate = await r.json();
           onceOverride = null;
+          syncMailtoHref();
           closeModal();
           showFeedback("Correo y destinatarios guardados como predeterminados hasta que se vuelvan a modificar.");
         } else {
