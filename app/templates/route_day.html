@@ -22,15 +22,15 @@
     </div>
 
     <div class="route-header-links">
-      {% if is_embed %}
-        <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}?month={{ month }}" target="_top">Pantalla completa</a>
-        <button class="btn secondary route-head-btn" type="button" onclick="window.parent.postMessage('closeRoutePanel', '*')">Cerrar &#10005;</button>
-      {% endif %}
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/taller" target="_blank" rel="noopener noreferrer">Taller</a>
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/carga" target="_blank" rel="noopener noreferrer">Carga</a>
       <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/seguimiento" target="_blank" rel="noopener noreferrer">Seguimiento</a>
       {% if request.state.user and request.state.user['sensitive_data'] %}
         <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}/contabilidad" target="_blank" rel="noopener noreferrer">Contabilidad</a>
+      {% endif %}
+      {% if is_embed %}
+        <a class="btn secondary route-head-btn" href="/routes/{{ route_id }}?month={{ month }}" target="_top">Pantalla completa</a>
+        <button class="btn secondary route-head-btn" type="button" onclick="window.parent.postMessage('closeRoutePanel', '*')">Cerrar &#10005;</button>
       {% endif %}
     </div>
   </div>
@@ -76,7 +76,6 @@
       <div class="route-actions-left">
         <noscript><span class="muted">Necesitas JavaScript para drag and drop.</span></noscript>
         <button class="btn primary route-action-btn" type="submit">Guardar orden</button>
-        <button id="routeJointMoveToggle" class="btn secondary route-action-btn" type="button" aria-pressed="false">Movimiento conjunto</button>
         <div class="route-autotime-help-wrap">
           <button id="routeAutoTimeToggle" class="btn secondary route-action-btn" type="button" aria-pressed="false">Hora autom&aacute;tica</button>
           <button id="routeAutoTimeHelpBtn" class="route-help-dot-btn" type="button" aria-label="Cómo funciona Hora automática" aria-expanded="false" aria-controls="routeAutoTimeHelpPop" title="Cómo funciona Hora automática">?</button>
@@ -205,6 +204,9 @@
               <div class="route-order-line" {% if order_warn_tip %}title="Aviso: {{ order_warn_tip }}"{% endif %}>
                 <span class="route-order-no {{ 'order-number-incident' if o.incidents else '' }}">{{ o.order_no }}</span>
                 <span class="status-badge status-{{ o.status_code }}">{{ o.status_label }}</span>
+                {% if o.portes_alert %}
+                  <span class="route-flag route-flag-portes" title="Falta marcar la casilla de portes pagados (importe &lt; 700 € · suplemento 50 €)">&#9888; Portes 50&euro;</span>
+                {% endif %}
                 {% if o.info_text %}
                   <span class="route-flag route-flag-info-alert" title="Info transportista: {{ o.info_text }}">&#9888; Info</span>
                 {% endif %}
@@ -445,6 +447,15 @@
           const headerTr = document.createElement("tr");
           headerTr.className = "route-stop-header" + (isCollapsed ? " is-collapsed" : "");
           headerTr.dataset.stopKey = group.key;
+          headerTr.draggable = true;
+          headerTr.addEventListener("dragstart", function (e) {
+            if (e.target.closest("input, select, button")) {
+              e.preventDefault();
+              return;
+            }
+            startStopDrag(group.key, headerTr, e);
+          });
+          headerTr.addEventListener("dragend", onDragEnd);
 
           const td = document.createElement("td");
           td.colSpan = 10;
@@ -454,6 +465,13 @@
 
           const left = document.createElement("div");
           left.className = "route-stop-header-left";
+
+          const stopHandle = document.createElement("span");
+          stopHandle.className = "route-stop-drag-handle";
+          stopHandle.setAttribute("aria-hidden", "true");
+          stopHandle.title = `Arrastrar parada ${stopNumber} completa`;
+          stopHandle.innerHTML = "&#8942;&#8942;";
+          left.appendChild(stopHandle);
 
           const toggleBtn = document.createElement("button");
           toggleBtn.type = "button";
@@ -618,12 +636,25 @@
       rebuildStopHeaders();
 
       let draggedRows = [];
+      let draggingHeader = null;
+
+      function startStopDrag(stopKey, headerTr, e) {
+        draggedRows = Array.from(tbody.querySelectorAll("tr.route-row")).filter(
+          item => (item.dataset.stopKey || item.dataset.orderNo) === stopKey
+        );
+        draggingHeader = headerTr;
+        if (draggingHeader) draggingHeader.classList.add("dragging");
+        draggedRows.forEach(item => item.classList.add("dragging"));
+        try {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", stopKey || "");
+        } catch (_) {}
+      }
 
       function onDragStart(e) {
         const row = e.currentTarget;
-        draggedRows = form.dataset.jointMove === "true"
-          ? Array.from(tbody.querySelectorAll("tr.route-row")).filter(item => item.dataset.stopKey === row.dataset.stopKey)
-          : [row];
+        draggedRows = [row];
+        draggingHeader = null;
         draggedRows.forEach(item => item.classList.add("dragging"));
         try {
           e.dataTransfer.effectAllowed = "move";
@@ -632,6 +663,10 @@
       }
 
       function onDragEnd() {
+        if (draggingHeader) {
+          draggingHeader.classList.remove("dragging");
+          draggingHeader = null;
+        }
         draggedRows.forEach(item => item.classList.remove("dragging"));
         draggedRows = [];
         tbody.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target"));
@@ -643,8 +678,10 @@
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
 
-        const target = e.target.closest("tr.route-row");
-        if (!target || draggedRows.includes(target)) return;
+        const targetHeader = e.target.closest("tr.route-stop-header");
+        const targetRow = e.target.closest("tr.route-row");
+        const target = targetRow || targetHeader;
+        if (!target || target === draggingHeader || draggedRows.includes(target)) return;
 
         tbody.querySelectorAll(".drop-target").forEach(el => el.classList.remove("drop-target"));
         target.classList.add("drop-target");
@@ -652,7 +689,18 @@
         const rect = target.getBoundingClientRect();
         const before = (e.clientY - rect.top) < (rect.height / 2);
 
-        if (before) {
+        if (targetHeader) {
+          const tKey = targetHeader.dataset.stopKey;
+          const groupRows = Array.from(tbody.querySelectorAll("tr.route-row")).filter(
+            r => (r.dataset.stopKey || r.dataset.orderNo) === tKey
+          );
+          if (before || !groupRows.length) {
+            draggedRows.forEach(row => tbody.insertBefore(row, targetHeader));
+          } else {
+            const afterNode = groupRows[groupRows.length - 1].nextSibling;
+            draggedRows.forEach(row => tbody.insertBefore(row, afterNode));
+          }
+        } else if (before) {
           draggedRows.forEach(row => tbody.insertBefore(row, target));
         } else {
           const next = target.nextSibling;
@@ -675,7 +723,7 @@
         });
       });
 
-      // Bulk selection & joint move
+      // Bulk selection
       const selectAll = document.getElementById("routeSelectAll");
       const selections = Array.from(document.querySelectorAll(".js-route-select"));
       const bulkActions = document.getElementById("routeBulkActions");
@@ -687,8 +735,6 @@
       const moveBtn = document.getElementById("routeBulkMoveButton");
       const targetRouteSel = document.getElementById("routeBulkTargetRoute");
       const moveRouteBtn = document.getElementById("routeBulkMoveRouteButton");
-      const jointMoveToggle = document.getElementById("routeJointMoveToggle");
-      let jointMove = false;
 
       if (bulkActions && countEl && deliveryInput && deliverBtn && undeliverBtn && moveInput && moveBtn) {
         function syncRouteBulk() {
@@ -719,16 +765,6 @@
         moveInput.addEventListener("input", syncRouteBulk);
         if (targetRouteSel) targetRouteSel.addEventListener("change", syncRouteBulk);
         syncRouteBulk();
-      }
-
-      if (jointMoveToggle) {
-        jointMoveToggle.addEventListener("click", function () {
-          jointMove = !jointMove;
-          jointMoveToggle.classList.toggle("is-active", jointMove);
-          jointMoveToggle.setAttribute("aria-pressed", String(jointMove));
-          jointMoveToggle.innerHTML = jointMove ? "Movimiento conjunto &#10003;" : "Movimiento conjunto";
-          form.dataset.jointMove = String(jointMove);
-        });
       }
 
       // Auto time toggle (persisted across Guardar orden)

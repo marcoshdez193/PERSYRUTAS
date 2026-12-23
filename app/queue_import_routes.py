@@ -300,6 +300,7 @@ def process_inbox_pdfs() -> dict[str, object]:
                     postal_city=parsed_postal_city,
                     amount_ht=_norm(data.get('amount_ht')) or None,
                     transport_fee=_norm(data.get('transport_fee')) or None,
+                    portes_pagados=bool((lambda v: v is not None and v > 0)(__import__('app.package_helpers', fromlist=['parse_money_eur']).parse_money_eur(_norm(data.get('transport_fee'))))),
                     geo_lon=None,
                     geo_lat=None,
                     geo_query=None,

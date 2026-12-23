@@ -66,8 +66,12 @@
             <td class="center"><input class="row-select js-orders-select" type="checkbox" name="order_no" value="{{ o.order_no }}" aria-label="Seleccionar {{ o.order_no }}"></td>
             <td class="mono orders-order-cell">
               <div class="{{ 'order-number-incident' if o.incidents else '' }}">{{ o.order_no }}</div>
-              {% if o.is_holiday_ship_date or o.info_text or o.client_info_text or o.incidents %}
+              {% set _portes_alert = order_needs_portes_alert(o) %}
+              {% if _portes_alert or o.is_holiday_ship_date or o.info_text or o.client_info_text or o.incidents %}
                 <div class="route-flags orders-flags">
+                  {% if _portes_alert %}
+                    <span class="route-flag route-flag-portes" title="Falta marcar portes pagados (importe &lt; 700 € · suplemento 50 €)">&#9888; Portes 50&euro;</span>
+                  {% endif %}
                   {% if o.is_holiday_ship_date %}
                     <span class="route-flag route-flag-holiday">Festivo</span>
                   {% endif %}

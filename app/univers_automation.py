@@ -55,6 +55,7 @@ class UniversPedidoRow:
     planned_departure: str = ""
     shipment_date: str = ""
     status_text: str = ""
+    portes_paid: bool = False
 
 
 class _PedidosLinkParser(HTMLParser):
@@ -190,6 +191,12 @@ class _PedidosTableParser(HTMLParser):
                 planned_departure=planned_departure,
                 shipment_date=_norm_text(cells[shipment_idx]["text"]) if shipment_idx is not None and shipment_idx < len(cells) else "",
                 status_text=_norm_text(cells[status_idx]["text"]) if status_idx is not None and status_idx < len(cells) else "",
+                portes_paid=any(
+                    any(tok in k for tok in ("porte", "frais", "port"))
+                    and idx < len(cells)
+                    and any(m in _key(cells[idx]["text"]) for m in ("50", "si", "oui", "ok", "pagado", "paye", "1"))
+                    for k, idx in self._header_map.items()
+                ),
             )
         )
 
@@ -517,8 +524,15 @@ def _run_cycle_internal(current_time: datetime) -> dict[str, str]:
         synchronized_orders = s.execute(
             _select(_Order).where(_Order.order_no.in_(_ordered_unique(imported_orders + all_already_imported)))
         ).scalars().all()
+        from app.package_helpers import order_has_paid_portes
+
+        portes_paid_orders = {
+            row.order_no for row in (received_rows + production_rows + sent_rows) if getattr(row, "portes_paid", False)
+        }
         for order in synchronized_orders:
             order.visible_univers = True
+            if order.order_no in portes_paid_orders or order_has_paid_portes(order):
+                order.portes_pagados = True
         for order_no in imported_orders:
             row = by_order.get(order_no)
             if row is not None:

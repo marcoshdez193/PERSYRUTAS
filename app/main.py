@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from datetime import datetime
 from typing import Optional
 import shutil
@@ -230,6 +230,7 @@ class Order(Base):
     transport_fee: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     is_agency: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     visible_univers: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=sql_text("0"))
+    portes_pagados: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=sql_text("0"))
     needs_fechar: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=sql_text("0"))
     route_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("routes.id"), nullable=True, index=True)
 
@@ -921,6 +922,35 @@ def _ensure_orders_visible_univers_column():
         conn.execute(sql_text("UPDATE orders SET visible_univers = COALESCE(visible_univers, 0)"))
 
 
+def _ensure_orders_portes_pagados_column():
+    from app.package_helpers import parse_money_eur
+
+    with engine.begin() as conn:
+        existing = {c[1] for c in conn.execute(sql_text("PRAGMA table_info(orders)")).fetchall()}
+        is_new_col = "portes_pagados" not in existing
+        if is_new_col:
+            conn.execute(sql_text("ALTER TABLE orders ADD COLUMN portes_pagados INTEGER NOT NULL DEFAULT 0"))
+        conn.execute(sql_text("UPDATE orders SET portes_pagados = COALESCE(portes_pagados, 0)"))
+        if is_new_col:
+            rows = conn.execute(sql_text("SELECT order_no, transport_fee FROM orders WHERE transport_fee IS NOT NULL")).fetchall()
+            for row in rows:
+                fee = parse_money_eur(row[1])
+                if fee is not None and fee > 0:
+                    conn.execute(
+                        sql_text("UPDATE orders SET portes_pagados = 1 WHERE order_no = :order_no"),
+                        {"order_no": row[0]},
+                    )
+
+
+def _ensure_app_settings_table():
+    with engine.begin() as conn:
+        conn.execute(
+            sql_text(
+                "CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+        )
+
+
 def _ensure_clients_geo_columns():
     """Migraci??n ligera: a??ade columnas geo_* en clients si la BD es anterior."""
     with engine.begin() as conn:
@@ -1088,6 +1118,8 @@ _ensure_orders_created_at_column()
 _ensure_orders_info_text_column()
 _ensure_orders_agency_column()
 _ensure_orders_visible_univers_column()
+_ensure_orders_portes_pagados_column()
+_ensure_app_settings_table()
 _ensure_orders_needs_fechar_column()
 _ensure_clients_geo_columns()
 _ensure_route_stops_schedule_columns()

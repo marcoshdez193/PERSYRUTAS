@@ -193,6 +193,12 @@ def route_day(request: Request, route_id: int, month: Optional[str] = None):
         pkgs = pkgs_by_order.get(order.order_no, [])
         if pkgs and _order_weight_warning(pkgs):
             details.append('Peso estimado incompleto')
+        from app.package_helpers import order_needs_portes_alert
+
+        portes_alert = order_needs_portes_alert(order)
+        setattr(order, 'portes_alert', portes_alert)
+        if portes_alert:
+            details.append('Falta marcar Portes Pagados (suplemento 50 €)')
         if details:
             warnings_orders.add(order.order_no)
             warning_details_by_order[order.order_no] = details

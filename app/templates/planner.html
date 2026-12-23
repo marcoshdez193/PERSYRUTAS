@@ -187,8 +187,21 @@
         }, 360);
       }
 
+      function syncFrameTheme() {
+        try {
+          if (frame.contentDocument && frame.contentDocument.documentElement) {
+            const isDark = document.documentElement.classList.contains("theme-dark");
+            frame.contentDocument.documentElement.classList.toggle("theme-dark", isDark);
+          }
+        } catch (_) {}
+      }
+
+      const themeObserver = new MutationObserver(syncFrameTheme);
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
       frame.addEventListener("load", function () {
         if (loadingEl) loadingEl.hidden = true;
+        syncFrameTheme();
       });
 
       document.querySelectorAll(".planner-route-link").forEach(link => {

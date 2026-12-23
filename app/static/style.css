@@ -5549,7 +5549,7 @@ html.theme-dark .univers-info-badge{
   background:var(--bg);
 }
 .v5-route-meta-card:not(:has(.v5-meta-cost)){
-  grid-template-columns:minmax(180px, 2.5fr) minmax(120px, 1.4fr) minmax(145px, 1.15fr) minmax(86px, 0.75fr);
+  grid-template-columns:minmax(160px, 2.3fr) minmax(110px, 1.3fr) minmax(168px, 1.2fr) minmax(86px, 0.75fr);
 }
 .v3-pkg-table td:nth-child(4){
   white-space:normal;
@@ -5558,4 +5558,151 @@ html.theme-dark .univers-info-badge{
 }
 body.is-embed .v5-route-table{
   min-width:640px;
+}
+.route-stop-header[draggable="true"]{
+  cursor:grab;
+}
+.route-stop-header[draggable="true"]:active{
+  cursor:grabbing;
+}
+.route-stop-drag-handle{
+  color:var(--muted);
+  font-size:13px;
+  letter-spacing:-1px;
+  user-select:none;
+  margin-right:2px;
+}
+
+/* === Portes Pagados === */
+.v3-portes-box{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding-top:8px;
+  border-top:1px solid var(--border);
+}
+.v3-portes-switch-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.v3-portes-alert-box{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  padding:8px 10px;
+  border-radius:8px;
+  background:#fef2f2;
+  border:1px solid #ef4444;
+  color:#991b1b;
+  font-size:12px;
+  font-weight:600;
+}
+html.theme-dark .v3-portes-alert-box{
+  background:rgba(239, 68, 68, 0.16);
+  border-color:#f87171;
+  color:#fecaca;
+}
+.v3-portes-mail-btn{
+  height:28px;
+  min-height:28px;
+  padding:0 10px;
+  font-size:12px;
+  white-space:nowrap;
+}
+.route-flag-portes{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:1px 6px;
+  border-radius:999px;
+  background:#fef2f2;
+  border:1px solid #ef4444;
+  color:#991b1b;
+  font-size:11px;
+  font-weight:700;
+}
+html.theme-dark .route-flag-portes{
+  background:rgba(239, 68, 68, 0.2);
+  border-color:#f87171;
+  color:#fecaca;
+}
+.v3-portes-actions{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.v3-portes-feedback{
+  font-size:11.5px;
+}
+.portes-modal-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:1200;
+  background:rgba(15, 23, 42, 0.55);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+}
+.portes-modal-backdrop[hidden]{
+  display:none;
+}
+.portes-modal{
+  width:min(640px, 100%);
+  background:var(--card);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:12px;
+  box-shadow:0 20px 50px rgba(0, 0, 0, 0.35);
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.portes-modal-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.portes-modal-head h3{
+  margin:0;
+  font-size:16px;
+}
+.portes-modal-body{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.portes-modal-row-2{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:8px;
+}
+.portes-modal-body textarea{
+  min-height:160px;
+  resize:vertical;
+  font-family:inherit;
+  line-height:1.4;
+}
+.portes-modal-hint{
+  font-size:11.5px;
+  color:var(--muted);
+}
+.portes-modal-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  flex-wrap:wrap;
+}
+@media (max-width: 640px){
+  .portes-modal-row-2{
+    grid-template-columns:1fr;
+  }
 }

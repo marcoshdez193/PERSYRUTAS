@@ -309,6 +309,7 @@ def orders_page(
             'pagination_pages': range(max(1, page - 2), min(total_pages, page + 2) + 1),
             'page_url': lambda target: _orders_view_url(q, current_status, ship_date, delivery_date, target),
             'view_url': view_url,
+            'order_needs_portes_alert': __import__('app.package_helpers', fromlist=['order_needs_portes_alert']).order_needs_portes_alert,
             'now': datetime.now().strftime('%d/%m/%Y %H:%M'),
         },
     )
@@ -412,7 +413,7 @@ def new_order_page(
     package_qty: str = '',
     persyvex_row_id: str = '',
 ):
-    o = _Order(order_no='', source='manual', is_agency=False, visible_univers=False)
+    o = _Order(order_no='', source='manual', is_agency=False, visible_univers=False, portes_pagados=False)
     o.order_no = _norm(order_no) or ''
     o.reference = _norm(reference) or ''
     o.client_code = _norm(client_code) or ''
@@ -515,6 +516,7 @@ def create_order(
     ship_date: str = Form(''),
     is_agency: str = Form(''),
     visible_univers: str = Form(''),
+    portes_pagados: str = Form(''),
     package_qty: str = Form(''),
     next: str = Form(''),
     target_route_id: str = Form(''),
@@ -593,6 +595,7 @@ def create_order(
                 ship_date=ship_dt,
                 is_agency=agency_marked,
                 visible_univers=univers_visible,
+                portes_pagados=bool(_norm(portes_pagados)),
                 needs_fechar=False,
                 route_id=(None if agency_marked else (route.id if route is not None else None)),
                 reference=_norm(reference) or None,
@@ -726,6 +729,9 @@ def edit_order(request: Request, order_no: str, next: Optional[str] = None):
             'client_address_text': client_address_text,
             'has_client_habitual_address': has_client_habitual_address,
             'uses_habitual_address': uses_habitual_address,
+            'portes_alert': __import__('app.package_helpers', fromlist=['order_needs_portes_alert']).order_needs_portes_alert(o),
+            'portes_mailto': __import__('app.package_helpers', fromlist=['build_portes_mailto']).build_portes_mailto(o),
+            'portes_email_tpl': __import__('app.package_helpers', fromlist=['load_portes_email_template']).load_portes_email_template(_engine),
             'now': datetime.now().strftime('%d/%m/%Y %H:%M'),
         },
     )
@@ -764,6 +770,7 @@ def save_order(
     ship_date: str = Form(''),
     is_agency: str = Form(''),
     visible_univers: str = Form(''),
+    portes_pagados: str = Form(''),
     delivered: str = Form(''),
     delivery_date: str = Form(''),
     next: str = Form(''),
@@ -868,6 +875,7 @@ def save_order(
             o.needs_fechar = False
         o.is_agency = agency_marked
         o.visible_univers = univers_visible
+        o.portes_pagados = bool(_norm(portes_pagados))
         o.route_id = (None if agency_marked else (route.id if route is not None else None))
         o.delivery_date = delivery_dt if delivered_marked else None
 
@@ -1050,3 +1058,19 @@ def update_package_alias(
         package_info=package_info,
         next=next,
     )
+
+
+@router.get('/api/settings/portes-email')
+def get_portes_email_settings():
+    from fastapi.responses import JSONResponse
+    from app.package_helpers import load_portes_email_template
+    return JSONResponse(load_portes_email_template(_engine))
+
+
+@router.post('/api/settings/portes-email')
+async def save_portes_email_settings(request: Request):
+    from fastapi.responses import JSONResponse
+    from app.package_helpers import save_portes_email_template
+    data = await request.json()
+    saved = save_portes_email_template(_engine, data if isinstance(data, dict) else {})
+    return JSONResponse(saved)
